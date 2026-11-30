@@ -273,7 +273,7 @@ consultant's and the inspector's screens use their own headers).
 1. `app/views/partials/service-header/macro.njk` (`appServiceHeader({ activeSection, sections })`)
    renders the organisation name, the service name (`app/config.json`'s `serviceName`, "Digital
    Local Plans: Alpha prototypes") and a nav row: **Plan maker home**, then each section from
-   `site-map.js`. The active nav item is `#1d8feb` (a precise brand blue, not a `govuk-colour()`
+   `site-map.js`, then **Insights** (`/insights`, see "Insights" below). The active nav item is `#1d8feb` (a precise brand blue, not a `govuk-colour()`
    tint); everything else is white — see `app/assets/sass/_service-header.scss`.
 2. `activeSection` is set by a `router.use` middleware at the top of `app/routes.js` from the
    path: `'intro'` for `/` and `/start` (no nav row, as you haven't started a plan yet), `'home'`
@@ -1739,6 +1739,35 @@ paragraph page ("Map layers" section).
   `gis-layers.js`, each with its own Plan/Evidence tag. They don't read the session's shared
   collection, so nothing testers add elsewhere changes them. Examination uses the paragraph's
   policy area.
+
+## Insights
+
+`/insights` (`app/views/insights/`) is **internal research**: what the team learned about each
+prototype from 1:1 testing, design drop-ins, the Convergathon, ODP camp and Show and Tell. It is
+not part of the service being prototyped, so it sits outside `/plan`, as the last item in the
+header nav (`activeSection` `'insights'`).
+
+- **The data is `app/data/insights-data.json`**, the prototype insights register exported as
+  JSON. It is **read-only source data**, regenerated from the register: don't edit it by hand,
+  apart from each prototype's `prototypeUrl`. Never copy its contents into templates.
+- **It must never carry personal names.** The export replaces them with `[name]`; nothing in the
+  section may add any, including example or seed content.
+- **Everything is worked out in `app/data/insights.js`**: themes and types in `meta` order,
+  counts, filter options and each insight's text (`linkifyText`: escaped, with http(s) addresses
+  made links, so templates mark it `safe`). Counts are never hard-coded.
+- `PROTOTYPE_ROUTES` there repeats each prototype's route and is used only when `prototypeUrl` is
+  null, because the register has no URL column and a regenerated file would drop the routes.
+  Change a route in both places.
+- **Miro frames are read only through `getMiroFrames(prototypeId)`**, so the source can later be
+  swapped for the Miro API (thumbnails, sticky notes) without touching the templates. No API
+  calls, keys or dependencies yet.
+- Pages: `/insights` (themes and prototypes), `/insights/:slug` (details, View the prototype,
+  value proposition assumptions, summary, Miro frames) and `/insights/:slug/all` (raw insights by
+  type). Its filters are a GET form reusing `.dlp-sds-filters`, with fields `_type`, `_source`,
+  `_role` and `_screen`: the underscore stops the kit saving them into the session, so a filtered
+  view is just its URL. Every list says so when it's empty (EXM-02 and EXM-03 have no insights).
+- Insight text is shown exactly as written (`white-space: pre-wrap` keeps its double spaces):
+  don't correct, trim or summarise it.
 
 ## Keeping this file current
 
