@@ -74,6 +74,8 @@ window.GOVUKPrototypeKit.documentReady(() => {
   document.querySelectorAll('[data-dlp-reference-flow]').forEach(safeInit(initReferenceFlow))
   document.querySelectorAll('[data-dlp-suggest]').forEach(safeInit(initSuggestSearch))
   document.querySelectorAll('[data-dlp-autosubmit]').forEach(safeInit(initAutosubmit))
+  document.querySelectorAll('[data-dlp-print]').forEach(safeInit(initPrint))
+  document.querySelectorAll('[data-dlp-mod-map]').forEach(safeInit(initModMap))
   document.querySelectorAll('[data-dlp-select-all]').forEach(safeInit(initSelectAll))
   document.querySelectorAll('[data-dlp-template-picker]').forEach(safeInit(initTemplatePicker))
   document.querySelectorAll('[data-dlp-truncate]').forEach(safeInit(initTruncate))
@@ -2493,6 +2495,12 @@ function initExportDownload (link) {
   })
 }
 
+// A "Print" button: hidden until JavaScript can open the browser's print dialog.
+function initPrint (button) {
+  button.hidden = false
+  button.addEventListener('click', () => window.print())
+}
+
 function initAutosubmit (root) {
   root.addEventListener('change', event => {
     const form = event.target.form
@@ -3009,6 +3017,50 @@ function initGisMap (root) {
     })
   }
   updateZoom()
+}
+
+// --- Map extract in the table of modifications ----------------------------------------------
+//
+// mods/schedule-export.html: a still map of one Policies Map change, "Existing" or "Proposed".
+// data-dlp-mod-map holds the shapes (polygons in [lng, lat], each with a style and an optional
+// label) and data-dlp-mod-map-extent the box both extracts of a change show. An extract with
+// no shapes keeps its "Not shown" message; without Leaflet every extract keeps its message.
+function initModMap (root) {
+  const L = window.L
+  const shapes = JSON.parse(root.getAttribute('data-dlp-mod-map') || '[]')
+  const extent = JSON.parse(root.getAttribute('data-dlp-mod-map-extent') || 'null')
+  if (!L || !shapes.length || !extent) return
+
+  const styles = {
+    existing: { color: '#1d70b8', weight: 2, fillOpacity: 0.2 },
+    proposed: { color: '#00703c', weight: 3, fillOpacity: 0.25 },
+    previous: { color: '#0b0c0c', weight: 2, dashArray: '6 4', fill: false }
+  }
+  const canvas = document.createElement('div')
+  canvas.className = 'dlp-mod-map__canvas'
+  canvas.setAttribute('aria-hidden', 'true')
+  root.appendChild(canvas)
+  root.classList.add('dlp-mod-map__box--ready')
+
+  const map = L.map(canvas, {
+    zoomControl: false,
+    dragging: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+    boxZoom: false,
+    keyboard: false,
+    touchZoom: false,
+    zoomSnap: 0.25
+  }).fitBounds(extent, { padding: [16, 16] })
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map)
+
+  shapes.forEach(shape => {
+    const polygon = L.polygon(shape.polygon.map(point => [point[1], point[0]]), styles[shape.style] || styles.existing).addTo(map)
+    if (shape.label) polygon.bindTooltip(shape.label, { permanent: true, direction: 'center', className: 'dlp-mod-map__label' })
+  })
 }
 
 // --- GIS layer preview -----------------------------------------------------------------------

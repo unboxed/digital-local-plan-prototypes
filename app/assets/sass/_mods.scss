@@ -233,3 +233,147 @@ del.dlp-mod--typo {
   border-top: 1px solid $dlp-border-grey;
   padding-top: govuk-spacing(4);
 }
+
+// The exported table of modifications (schedule-export.html), laid out like an inspector's
+// report appendix. Plain black text: deletions struck through, insertions underlined. Printed
+// on A3 landscape with nothing but the tables.
+.dlp-mod-export {
+  padding-top: govuk-spacing(4);
+
+  del {
+    text-decoration: line-through;
+  }
+
+  ins {
+    text-decoration: underline;
+  }
+}
+
+.dlp-mod-export__table {
+  @include govuk-font($size: 16);
+  border-collapse: collapse;
+  margin-bottom: govuk-spacing(8);
+  width: 100%;
+
+  th,
+  td {
+    border: 1px solid govuk-functional-colour(text);
+    padding: govuk-spacing(2);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    font-weight: $govuk-font-weight-bold;
+  }
+
+  tbody th {
+    font-weight: $govuk-font-weight-regular;
+    white-space: nowrap;
+  }
+}
+
+.dlp-mod-export__caption {
+  @include govuk-font($size: 19, $weight: bold);
+  margin-bottom: govuk-spacing(2);
+  text-align: left;
+}
+
+.dlp-mod-export__chapter {
+  width: 12%;
+}
+
+.dlp-mod-export__paragraph {
+  width: 12%;
+}
+
+.dlp-mod-export__number {
+  width: 8%;
+}
+
+.dlp-mod-export__reason {
+  width: 18%;
+}
+
+.dlp-mod-export__pending {
+  color: $dlp-muted-text;
+  font-style: italic;
+}
+
+.dlp-mod-export__map-change {
+  margin: 0;
+}
+
+.dlp-mod-maps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(3);
+  margin-top: govuk-spacing(3);
+}
+
+.dlp-mod-map {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.dlp-mod-map__box {
+  aspect-ratio: 4 / 3;
+  background: $dlp-panel-background;
+  border: 1px solid $dlp-border-grey;
+  position: relative;
+}
+
+.dlp-mod-map__canvas {
+  inset: 0;
+  position: absolute;
+}
+
+.dlp-mod-map__message {
+  @include govuk-font($size: 16);
+  color: $dlp-muted-text;
+  margin: 0;
+  padding: govuk-spacing(2);
+}
+
+// Once the map is drawn its message is hidden: the change's text describes it.
+.dlp-mod-map__box--ready .dlp-mod-map__message {
+  display: none;
+}
+
+.dlp-mod-map__caption {
+  @include govuk-font($size: 16, $weight: bold);
+  margin-top: govuk-spacing(1);
+}
+
+.dlp-mod-map__label {
+  @include govuk-font($size: 16, $weight: bold);
+}
+
+@media print {
+  @page {
+    size: A3 landscape;
+    margin: 15mm;
+  }
+
+  body:has(.dlp-mod-export) {
+    .govuk-phase-banner,
+    .app-service-header,
+    .app-feedback,
+    .govuk-skip-link {
+      display: none;
+    }
+  }
+
+  .dlp-mod-export__actions {
+    display: none;
+  }
+
+  .dlp-mod-export__table tr {
+    break-inside: avoid;
+  }
+
+  // Leaflet's attribution stays (OpenStreetMap's licence asks for it); its controls don't print.
+  .dlp-mod-map .leaflet-control-zoom {
+    display: none;
+  }
+}

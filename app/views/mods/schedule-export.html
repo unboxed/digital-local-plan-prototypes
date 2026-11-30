@@ -1,0 +1,91 @@
+{#
+  The exported table of modifications (GET /plan/make/mods/schedule/export), laid out like the
+  appendix to an inspector's report: one table per kind, columns Chapter, Paragraph, number,
+  reason and amended text, with deletions struck through and insertions underlined. Printing
+  (A3 landscape, see .dlp-mod-export in application.scss) hides everything but the tables.
+#}
+
+{% extends "layouts/main.html" %}
+
+{% set pageName = "Table of modifications" %}
+
+{% block content %}
+<div class="dlp-mod-export">
+  <div class="dlp-mod-export__actions">
+    <a class="govuk-back-link" href="/plan/make/mods/schedule">Back to schedule of modifications</a>
+    <div class="govuk-button-group">
+      <button type="button" class="govuk-button" data-module="govuk-button" data-dlp-print hidden>Print or save as PDF</button>
+    </div>
+    {% if notAgreed %}
+      <div class="govuk-inset-text">
+        Exported {{ exportedOn }}. {{ notAgreed }} {{ "modification is" if notAgreed == 1 else "modifications are" }} not agreed yet, so this table is a draft.
+      </div>
+    {% endif %}
+  </div>
+
+  <h1 class="govuk-heading-l">Appendix 1 Modifications</h1>
+
+  {% for table in tables %}
+    <table class="dlp-mod-export__table">
+      <caption class="dlp-mod-export__caption">Table {{ loop.index }}: {{ table.title }}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="dlp-mod-export__chapter">Chapter</th>
+          <th scope="col" class="dlp-mod-export__paragraph">Paragraph</th>
+          <th scope="col" class="dlp-mod-export__number">{{ table.numberHeading }}</th>
+          <th scope="col" class="dlp-mod-export__reason">{{ table.reasonHeading }}</th>
+          <th scope="col">Amended text</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table.rows %}
+          <tr>
+            <td>{{ row.chapter }}</td>
+            <td>{{ row.paragraph }}</td>
+            <th scope="row">{{ row.ref }}</th>
+            <td>{{ row.reason or (row.suggestion.text if row.suggestion) }}</td>
+            <td>
+              {% if row.map %}
+                <p class="dlp-mod-export__map-change">{{ row.map.layer }} layer: {{ row.map.change }}</p>
+                <div class="dlp-mod-maps">
+                  {% for panel in [{ title: "Existing", shapes: row.map.existing }, { title: "Proposed", shapes: row.map.proposed }] %}
+                    <figure class="dlp-mod-map">
+                      <div class="dlp-mod-map__box" data-dlp-mod-map="{{ panel.shapes | dump }}" data-dlp-mod-map-extent="{{ row.extent | dump }}">
+                        <p class="dlp-mod-map__message">
+                          {%- if not panel.shapes | length -%}
+                            Not shown on the submitted Policies Map.
+                          {%- else -%}
+                            Map extract needs JavaScript and an internet connection.
+                          {%- endif -%}
+                        </p>
+                      </div>
+                      <figcaption class="dlp-mod-map__caption">{{ panel.title }}<span class="govuk-visually-hidden">: {{ row.map.layer }}, {{ row.ref }}</span></figcaption>
+                    </figure>
+                  {% endfor %}
+                </div>
+              {% elif not row.mod %}
+                <span class="dlp-mod-export__pending">Not drafted yet</span>
+              {% elif not row.changed %}
+                <span class="dlp-mod-export__pending">No change to the wording yet</span>
+              {% else %}
+                {%- for segment in row.segments -%}
+                  {%- if segment.kind == "del" -%}<del>{{ segment.text }}</del>
+                  {%- elif segment.kind == "ins" -%}<ins>{{ segment.text }}</ins>
+                  {%- else -%}{{ segment.text }}{%- endif -%}
+                {%- endfor -%}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+
+  <p class="govuk-body-s dlp-mod-export__key">
+    Deleted text is shown <del>struck through</del>. New text is shown <ins>underlined</ins>.
+    {% if hasMapChanges %}On the map extracts, the submitted boundary is dashed. The boundaries are illustrative.{% endif %}
+  </p>
+</div>
+{% endblock %}
+
+{% block pageScripts %}{% include "partials/gis/map-assets.html" %}{% endblock %}
