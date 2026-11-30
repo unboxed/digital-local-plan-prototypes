@@ -36,12 +36,13 @@ const MOVED_URLS = [
   ['/pins-view', '/plan/view'],
   ['/gateway-2-progress-check', '/plan/view/gateway-2-progress-check'],
   ['/examination-inspector-view', '/plan/view/examination'],
-  ['/statement-of-compliance', '/plan/make/gateway-preparation/statement-of-compliance'],
+  ['/statement-of-compliance', '/plan/make/gateways/statement-of-compliance'],
   ['/plan/view/statement-of-compliance/spatial-development-strategy/policies', '/plan/make/london-plan-alignment/policies'],
   ['/plan/view/statement-of-compliance/spatial-development-strategy/evidence', '/plan/make/london-plan-alignment/evidence'],
-  ['/plan/view/statement-of-compliance', '/plan/make/gateway-preparation/statement-of-compliance'],
-  ['/plan/make/gateway-preparation/statement-of-compliance/spatial-development-strategy/policies', '/plan/make/london-plan-alignment/policies'],
-  ['/plan/make/gateway-preparation/statement-of-compliance/spatial-development-strategy/evidence', '/plan/make/london-plan-alignment/evidence'],
+  ['/plan/view/statement-of-compliance', '/plan/make/gateways/statement-of-compliance'],
+  ['/plan/make/gateways/statement-of-compliance/spatial-development-strategy/policies', '/plan/make/london-plan-alignment/policies'],
+  ['/plan/make/gateways/statement-of-compliance/spatial-development-strategy/evidence', '/plan/make/london-plan-alignment/evidence'],
+  ['/plan/make/gateway-preparation', '/plan/make/gateways'],
   ['/public-view', '/plan/view'],
   ['/user-stories', '/']
 ]
@@ -62,7 +63,7 @@ const MOVED_VIEWS = [
   ['/plan/consultation', 'consultations'],
   ['/plan/view/gateway-2-progress-check', 'gateway-2-progress-check'],
   ['/plan/view/examination', 'examination-inspector-view'],
-  ['/plan/make/gateway-preparation/statement-of-compliance', 'statement-of-compliance'],
+  ['/plan/make/gateways/statement-of-compliance', 'statement-of-compliance'],
   ['/plan/view', 'public-view']
 ]
 
@@ -99,6 +100,16 @@ router.use((req, res, next) => {
     const section = SITE.SECTIONS.find(candidate => startsWithPrefix(req.path, candidate.href))
     res.locals.activeSection = section ? section.id : 'home'
   }
+  next()
+})
+
+// For every template: socConnected(key) lists the regulation 32 requirements a policy,
+// representation or evidence item is connected to, and socConnectLink(key) is its Connect to
+// requirements page, coming back here. Used by partials/requirement-connections. Both are lazy
+// (functions declared further down), so nothing is read until a template asks.
+router.use((req, res, next) => {
+  res.locals.socConnected = key => socConnectionsFor(req, key)
+  res.locals.socConnectLink = key => socConnectHref(key, req.originalUrl)
   next()
 })
 
@@ -171,6 +182,8 @@ const {
   DEVELOPMENT_POLICY_REFS: SOC_DEVELOPMENT_POLICY_REFS,
   resolveLink: socResolveLink,
   getLinkRows: socLinkRows,
+  getRowStatus: socRowStatus,
+  ROW_STATUS_COLOURS: SOC_ROW_STATUS_COLOURS,
   startingLinks: socStartingLinks,
   linkOptions: socLinkOptions
 } = require('./data/statement-of-compliance.js')
@@ -3343,7 +3356,7 @@ router.get('/plan/view/gateway-2-progress-check/evidence/:source', (req, res) =>
 const SOC_VARIANTS = ['draft', 'completed']
 
 router.param('socVariant', (req, res, next, socVariant) => {
-  if (!SOC_VARIANTS.includes(socVariant)) return res.redirect('/plan/make/gateway-preparation/statement-of-compliance')
+  if (!SOC_VARIANTS.includes(socVariant)) return res.redirect('/plan/make')
   next()
 })
 
@@ -3353,13 +3366,367 @@ const STATEMENT_STATUS_COLOURS = {
   'Fully met': 'green'
 }
 
-router.get('/plan/make/gateway-preparation/statement-of-compliance', (req, res) => {
-  res.render('statement-of-compliance/index.html')
+// --- Gateways: Gateway 2 process and Gateway 3 process ---
+//
+// Gateways (formerly Gateway preparation, at /plan/make/gateway-preparation, which redirects
+// here) is a feature of Make your plan with three prototypes (site-map.js): Planning to meet
+// requirements (not built), and a landing page each for Gateway 2 and Gateway 3. The draft
+// statement of compliance and Gateway 2 progress check sit under Gateway 2; the completed
+// statement and the GLA's representations on general conformity under Gateway 3. Neither
+// /plan/make/gateways nor the statement of compliance's own address has a page: both go to the
+// section page, which lists the prototypes.
+router.get('/plan/make/gateways/gateway-2', (req, res) => {
+  res.render('gateways/gateway-2.html')
 })
 
-// Gateway preparation is a feature of Make your plan rather than a page of its own, so its
-// address goes to the section page, which lists its prototypes.
-router.get('/plan/make/gateway-preparation', (req, res) => {
+router.get('/plan/make/gateways/gateway-3', (req, res) => {
+  res.render('gateways/gateway-3.html', { prepareBase: G3P })
+})
+
+// --- Prepare for Gateway 3 ---
+//
+// Getting ready's task list pattern (overview cards, sidebar with status icons), for the tasks
+// before submitting at Gateway 3. Content is in app/data/gateway-3.js. The only state is the
+// stage, `gateway3Stage` ('preparing' or 'complete'), set by the two entry points on the Gateway 3
+// process page and by the "Prototype only" panel on the locked assessor's report. Statuses are
+// fixed per stage, apart from the statement of compliance's, read from the statement itself:
+// the draft while preparing, the completed statement once Gateway 3 is complete.
+const G3 = require('./data/gateway-3.js')
+const G3P = '/plan/make/gateways/gateway-3/prepare'
+
+function g3Stage (req) {
+  return G3.STAGES[req.session.data.gateway3Stage] ? req.session.data.gateway3Stage : 'preparing'
+}
+
+function g3Tasks (stage, meeting, reviews, officer, venue) {
+  const variant = stage === 'complete' ? 'completed' : 'draft'
+  const requirements = socRequirementRows(variant)
+  const met = requirements.filter(requirement => requirement.status === 'Fully met').length
+  return G3.TASKS.map(task => {
+    let status = task.statuses
+      ? task.statuses[stage]
+      : (met === requirements.length ? 'Completed' : 'In progress')
+    // Choosing a meeting starts political approval; it's done once Gateway 3 is complete.
+    if (task.slug === 'political-approval' && stage === 'preparing' && meeting) status = 'In progress'
+    // Adding a venue starts the preparation for hearings.
+    if (task.slug === 'hearings' && stage === 'preparing' && venue) status = 'In progress'
+    // Appointing a programme officer is done once they've been invited.
+    if (task.slug === 'programme-officer' && stage === 'preparing') status = officer ? 'Completed' : 'Not started'
+    // Review additional information follows its two documents' reviews while preparing.
+    if (task.slug === 'additional-information' && stage === 'preparing') {
+      const sent = G3.DOCUMENTS.filter(document => reviews[document.id])
+      const approved = sent.filter(document => reviews[document.id].status === 'approved')
+      status = approved.length === G3.DOCUMENTS.length ? 'Completed' : (sent.length ? 'In progress' : 'Not started')
+    }
+    return Object.assign({}, task, {
+      status,
+      href: G3P + '/' + task.slug,
+      linkText: task.slug === 'assessors-report' ? 'View' : undefined,
+      blockedReason: status === 'Cannot start' ? task.lockedReason : '',
+      progressPercent: task.statuses ? null : Math.round(met / requirements.length * 100),
+      requirements: task.statuses ? null : { met, total: requirements.length, variant }
+    })
+  })
+}
+
+function renderG3 (req, res, view, active, locals) {
+  const stage = g3Stage(req)
+  const chosen = G3.getMeeting(req.session.data.gateway3Meeting)
+  const meeting = chosen && Object.assign({ when: pmFormatDate(chosen.date) }, chosen)
+  const reviews = g3Reviews(req)
+  const officer = req.session.data.gateway3ProgrammeOfficer || null
+  const venue = req.session.data.gateway3Venue || null
+  const tasks = g3Tasks(stage, meeting, reviews, officer, venue)
+  const flash = req.session.data.gateway3Flash
+  delete req.session.data.gateway3Flash
+  res.render('gateways/prepare/' + view, Object.assign({
+    g3Base: G3P,
+    stage,
+    stageName: G3.STAGES[stage],
+    tasks,
+    meeting,
+    officer,
+    venue,
+    editingVenue: req.query._change === 'venue',
+    flash,
+    reviewDocs: G3.DOCUMENTS.map(document => g3ReviewView(document, reviews[document.id])),
+    task: tasks.find(task => task.slug === active) || null,
+    currentTasks: tasks.filter(task => task.status !== 'Completed'),
+    completedTasks: tasks.filter(task => task.status === 'Completed'),
+    sidebarSections: [{
+      items: tasks.map(task => ({ text: task.title, href: task.href, status: task.status, active: task.slug === active }))
+    }]
+  }, locals))
+}
+
+router.post(G3P + '/reset', (req, res) => {
+  req.session.data.gateway3Stage = G3.STAGES[req.body._stage] ? req.body._stage : 'preparing'
+  // Starting again from the Gateway 3 process page clears the meeting; the panel on the locked
+  // report (which only moves on to complete) keeps it.
+  if (req.body._keep !== 'meeting') delete req.session.data.gateway3Meeting
+  // Reviews: none sent while preparing; both approved once Gateway 3 is complete. The panel on
+  // the locked report keeps whatever was sent.
+  if (req.body._keep !== 'meeting') {
+    req.session.data.gateway3Reviews = req.session.data.gateway3Stage === 'complete' ? g3ApprovedReviews() : {}
+    if (req.session.data.gateway3Stage === 'complete') {
+      req.session.data.gateway3ProgrammeOfficer = Object.assign({}, G3.SEED_PROGRAMME_OFFICER)
+      req.session.data.gateway3Venue = Object.assign({}, G3.SEED_VENUE)
+    } else {
+      delete req.session.data.gateway3ProgrammeOfficer
+      delete req.session.data.gateway3Venue
+    }
+  }
+  res.redirect(G3P)
+})
+
+// --- Appoint a programme officer: invite them to the Plan Making Tool ---
+//
+// First name, last name, email and a postal address in the GOV.UK multiple-fields address
+// pattern (address line 1, line 2, town or city, county, postcode; line 2 and county optional).
+// Fields are `_`-prefixed. Send Invite stores them with the date as `gateway3ProgrammeOfficer`
+// and the task is then Completed. Change (`_action` change) clears the invite to enter someone
+// else.
+// GOV.UK's multiple-fields address pattern, shared by the programme officer and the hearings
+// venue (and the g3AddressFields macro in gateways/prepare/partials/address.html).
+const G3_ADDRESS_FIELDS = [
+  { name: 'addressLine1', label: 'Enter address line 1, typically the building and street' },
+  { name: 'addressLine2', optional: true },
+  { name: 'town', label: 'Enter town or city' },
+  { name: 'county', optional: true },
+  { name: 'postcode', label: 'Enter postcode' }
+]
+
+// Reads `fields` from a form (each posted as `_<name>`) into values and errors. A postcode must be
+// a full UK one, and is stored in capitals with one space.
+function g3ReadFields (body, fields) {
+  const values = {}
+  const errors = {}
+  fields.forEach(field => {
+    values[field.name] = String(body['_' + field.name] || '').trim()
+    if (!values[field.name] && !field.optional) errors[field.name] = field.label
+  })
+  if (values.postcode) {
+    const postcode = values.postcode.toUpperCase().replace(/\s+/g, '')
+    if (/^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$/.test(postcode)) values.postcode = postcode.slice(0, -3) + ' ' + postcode.slice(-3)
+    else errors.postcode = 'Enter a full UK postcode'
+  }
+  return { values, errors, errorList: fields.filter(field => errors[field.name]).map(field => ({ text: errors[field.name], href: '#' + field.id + '-' + field.name })) }
+}
+
+const G3_OFFICER_FIELDS = [
+  { name: 'firstName', label: 'Enter a first name' },
+  { name: 'lastName', label: 'Enter a last name' },
+  { name: 'email', label: 'Enter an email address' }
+].concat(G3_ADDRESS_FIELDS).map(field => Object.assign({ id: 'officer' }, field))
+
+router.post(G3P + '/programme-officer', (req, res) => {
+  if (req.body._action === 'change') {
+    delete req.session.data.gateway3ProgrammeOfficer
+    return res.redirect(G3P + '/programme-officer')
+  }
+  const { values, errors } = g3ReadFields(req.body, G3_OFFICER_FIELDS)
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+    errors.email = 'Enter an email address in the correct format, like name@example.com'
+  }
+  const errorList = G3_OFFICER_FIELDS.filter(field => errors[field.name]).map(field => ({ text: errors[field.name], href: '#officer-' + field.name }))
+  if (errorList.length) {
+    return renderG3(req, res, 'task.html', 'programme-officer', {
+      officerValues: values, officerErrors: errors, officerErrorList: errorList
+    })
+  }
+  req.session.data.gateway3ProgrammeOfficer = Object.assign(values, { invitedAt: ppvNow().long })
+  delete req.session.data.gateway3ProgrammeOfficer.address
+  req.session.data.gateway3Flash = 'Invite sent to ' + values.firstName + ' ' + values.lastName + '.'
+  res.redirect(G3P + '/programme-officer')
+})
+
+// --- Preparation for hearings: the venue ---
+//
+// The venue's name and address (GOV.UK's address pattern) and optional details for participants
+// (`_name`, the address fields, `_details`). Save venue stores it as `gateway3Venue`; while
+// preparing, that makes the task In progress. Change (`_action` change) shows the form again,
+// filled in; Remove (`_action` remove) clears it. Gateway 3 complete seeds SEED_VENUE.
+const G3_VENUE_FIELDS = [
+  { name: 'name', label: 'Enter the venue’s name' }
+].concat(G3_ADDRESS_FIELDS, [{ name: 'details', optional: true }]).map(field => Object.assign({ id: 'venue' }, field))
+
+router.post(G3P + '/hearings', (req, res) => {
+  if (req.body._action === 'change') return res.redirect(G3P + '/hearings?_change=venue#venue')
+  if (req.body._action === 'remove') {
+    delete req.session.data.gateway3Venue
+    req.session.data.gateway3Flash = 'Venue removed.'
+    return res.redirect(G3P + '/hearings')
+  }
+  const { values, errors, errorList } = g3ReadFields(req.body, G3_VENUE_FIELDS)
+  if (errorList.length) {
+    return renderG3(req, res, 'task.html', 'hearings', { venueValues: values, venueErrors: errors, venueErrorList: errorList, editingVenue: true })
+  }
+  req.session.data.gateway3Venue = values
+  req.session.data.gateway3Flash = 'Venue saved: ' + values.name + '.'
+  res.redirect(G3P + '/hearings')
+})
+
+// --- Review additional information: send each summary for review ---
+//
+// Aligned with Publish plan versions' publishing approvals (/plan/manage/versions/approvals/:id):
+// the officer sends a summary to one of the same approvers (PV.APPROVERS) with a message; the
+// reviewer's screen shows what was sent, the content, and the decision, Approve or Request
+// changes (a comment is required); a decided review shows the decision instead of the form.
+// Changes requested can be sent again. State is `gateway3Reviews`:
+// { <document id>: { status: 'awaiting' | 'changes' | 'approved', sentBy, sentTo, sentAt,
+//   message, decidedAt, comment } }, a plain object built per session (no shared seed).
+const G3_REVIEW_STATUSES = {
+  none: { text: 'Not sent', classes: 'govuk-tag--grey' },
+  awaiting: { text: 'Awaiting review', classes: 'govuk-tag--blue' },
+  changes: { text: 'Changes requested', classes: 'govuk-tag--orange' },
+  approved: { text: 'Approved', classes: 'govuk-tag--green' }
+}
+// A function, not a const: PMD is declared further down this file.
+function g3Sender () { return PMD.TEAM.dd.name }
+const G3AI = G3P + '/additional-information'
+
+function g3Reviews (req) {
+  const reviews = req.session.data.gateway3Reviews
+  if (reviews && typeof reviews === 'object' && !Array.isArray(reviews)) return reviews
+  req.session.data.gateway3Reviews = g3Stage(req) === 'complete' ? g3ApprovedReviews() : {}
+  return req.session.data.gateway3Reviews
+}
+
+function g3ApprovedReviews () {
+  const reviews = {}
+  G3.DOCUMENTS.forEach(document => {
+    reviews[document.id] = {
+      status: 'approved', sentBy: g3Sender(), sentTo: PV.APPROVERS[0].id, sentAt: '9 Nov 2026',
+      message: '', decidedAt: '13 Nov 2026', comment: ''
+    }
+  })
+  return reviews
+}
+
+function g3Approver (id) {
+  return PV.APPROVERS.find(approver => approver.id === id) || PV.APPROVERS[0]
+}
+
+function g3ReviewView (document, review) {
+  return Object.assign({}, document, {
+    review: review ? Object.assign({ approver: g3Approver(review.sentTo) }, review) : null,
+    status: G3_REVIEW_STATUSES[review ? review.status : 'none'],
+    href: G3AI + '/' + document.id,
+    sendHref: G3AI + '/' + document.id + '/send',
+    reviewHref: G3AI + '/' + document.id + '/review',
+    canSend: !review || review.status === 'changes'
+  })
+}
+
+router.param('g3Doc', (req, res, next, id) => {
+  const document = G3.getDocument(id)
+  if (!document) return res.redirect(G3AI)
+  req.g3Doc = document
+  next()
+})
+
+// The summary itself, in the task's sidebar layout, with its review status and Send for review.
+router.get(G3AI + '/:g3Doc', (req, res) => {
+  renderG3(req, res, 'document.html', 'additional-information', { doc: g3ReviewView(req.g3Doc, g3Reviews(req)[req.g3Doc.id]) })
+})
+
+router.get(G3AI + '/:g3Doc/send', (req, res) => {
+  const doc = g3ReviewView(req.g3Doc, g3Reviews(req)[req.g3Doc.id])
+  if (!doc.canSend) return res.redirect(doc.href)
+  renderG3(req, res, 'send.html', 'additional-information', {
+    doc, approvers: PV.APPROVERS, values: {}, errors: {}, sender: g3Sender()
+  })
+})
+
+router.post(G3AI + '/:g3Doc/send', (req, res) => {
+  const reviews = g3Reviews(req)
+  const doc = g3ReviewView(req.g3Doc, reviews[req.g3Doc.id])
+  if (!doc.canSend) return res.redirect(doc.href)
+  const values = { approver: String(req.body._approver || ''), message: String(req.body._message || '').trim() }
+  if (!PV.APPROVERS.some(approver => approver.id === values.approver)) {
+    return renderG3(req, res, 'send.html', 'additional-information', {
+      doc, approvers: PV.APPROVERS, values, sender: g3Sender(),
+      errors: { approver: 'Select who to send it to for review' }
+    })
+  }
+  reviews[req.g3Doc.id] = {
+    status: 'awaiting', sentBy: g3Sender(), sentTo: values.approver, sentAt: ppvNow().short,
+    message: values.message, decidedAt: '', comment: ''
+  }
+  req.session.data.gateway3Flash = req.g3Doc.name + ' sent to ' + g3Approver(values.approver).name + ' for review.'
+  res.redirect(G3AI)
+})
+
+// The reviewer's screen, as the publishing approval screen is the manager's.
+function g3ReviewPage (req, res, values, errors) {
+  const doc = g3ReviewView(req.g3Doc, g3Reviews(req)[req.g3Doc.id])
+  if (!doc.review) return res.redirect(doc.href)
+  const flash = req.session.data.gateway3Flash
+  delete req.session.data.gateway3Flash
+  res.render('gateways/prepare/review.html', {
+    doc, values, errors, flash,
+    g3Base: G3P,
+    viewer: doc.review.approver.name + ', ' + doc.review.approver.role,
+    errorList: Object.keys(errors).map(key => ({ text: errors[key], href: key === 'decision' ? '#decision' : '#comment' }))
+  })
+}
+
+router.get(G3AI + '/:g3Doc/review', (req, res) => g3ReviewPage(req, res, {}, {}))
+
+router.post(G3AI + '/:g3Doc/review', (req, res) => {
+  const review = g3Reviews(req)[req.g3Doc.id]
+  if (!review || review.status !== 'awaiting') return res.redirect(G3AI + '/' + req.g3Doc.id + '/review')
+  const values = { decision: String(req.body._decision || ''), comment: String(req.body._comment || '').trim() }
+  const errors = {}
+  if (!['approve', 'changes'].includes(values.decision)) errors.decision = 'Select whether to approve it or request changes'
+  if (values.decision === 'changes' && !values.comment) errors.comment = 'Enter what needs to change'
+  if (Object.keys(errors).length) return g3ReviewPage(req, res, values, errors)
+  review.status = values.decision === 'approve' ? 'approved' : 'changes'
+  review.decidedAt = ppvNow().short
+  review.comment = values.comment
+  req.session.data.gateway3Flash = review.status === 'approved'
+    ? 'Approved. ' + review.sentBy + ' has been told.'
+    : 'Changes requested. ' + review.sentBy + ' has been told what needs to change.'
+  res.redirect(G3AI + '/' + req.g3Doc.id + '/review')
+})
+
+// Get political approval for examination: choose one of the upcoming meetings (`_meeting`), or
+// cancel the chosen one (`_action` cancel) to choose again. The choice is kept as the meeting's id
+// in `gateway3Meeting`.
+router.post(G3P + '/political-approval', (req, res) => {
+  if (req.body._action === 'cancel') {
+    delete req.session.data.gateway3Meeting
+    return res.redirect(G3P + '/political-approval')
+  }
+  const meeting = G3.getMeeting(req.body._meeting)
+  if (!meeting) return res.redirect(G3P + '/political-approval?_error=meeting')
+  req.session.data.gateway3Meeting = meeting.id
+  res.redirect(G3P + '/political-approval')
+})
+
+router.get(G3P, (req, res) => {
+  renderG3(req, res, 'overview.html', null)
+})
+
+router.get(G3P + '/:g3Task', (req, res) => {
+  const task = G3.getTask(req.params.g3Task)
+  if (!task) return res.redirect(G3P)
+  // The statement task shows the statement itself: the draft while preparing, the completed
+  // statement once Gateway 3 is complete.
+  const statement = task.slug === 'statement-of-compliance'
+    ? socStatementLocals(req, g3Stage(req) === 'complete' ? 'completed' : 'draft')
+    : {}
+  const approval = task.slug === 'political-approval'
+    ? {
+        meetings: G3.MEETINGS.map(meeting => Object.assign({ when: pmFormatDate(meeting.date) }, meeting)),
+        meetingError: req.query._error === 'meeting',
+        publishHref: '/plan/manage/versions/share?_new=1'
+      }
+    : {}
+  renderG3(req, res, 'task.html', task.slug, Object.assign(statement, approval))
+})
+
+router.get(['/plan/make/gateways', '/plan/make/gateways/statement-of-compliance'], (req, res) => {
   res.redirect('/plan/make')
 })
 
@@ -3373,26 +3740,42 @@ router.get('/plan/make/gateway-preparation', (req, res) => {
 //
 // Registered before .../statement-of-compliance/:socVariant, which would otherwise take
 // "spatial-development-strategy" as a variant and redirect it away.
-const SOC_SDS = '/plan/make/gateway-preparation/statement-of-compliance/spatial-development-strategy'
+const SOC_SDS = '/plan/make/gateways/statement-of-compliance/spatial-development-strategy'
 const SOC_SDS_CONSULTEE = 'greater-london-authority'
 
 // One whole response per consultation phase, newest first, from the same response documents
 // Managing consultation responses shows (crConsulteeDocument). `commentedOn` is what each one
 // comments on: policies in the latest round, whose response is set out by policy, and topics
 // with the policies they relate to in the earlier rounds, whose responses are set out by topic.
+//
+// Referenced as the MIQs check page references the inspector's document: each response has a
+// document reference (<abbr>-<nn>, numbered in date order, so the scoping response is GLA-01), a
+// file name starting with it, and numbered sections and comments (1, 1.1, 1.2 …), each comment
+// with the policies it is about.
+function socSdsDate (iso) {
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 function socSdsPhases (consultee) {
   const policyTitle = ref => (POLICIES.find(policy => policy.ref === ref) || {}).title || ''
-  return CR_CONSULTATIONS
+  const policyView = ref => ({ ref, title: policyTitle(ref) })
+  const reps = getCrRepresentations().filter(rep => rep.consulteeId === consultee.id)
+  const rounds = CR_CONSULTATIONS
     .filter(round => round.id === CR_CONSULTATION.id || (consultee.earlier || []).includes(round.id))
-    .reverse()
+  return rounds
     .map(round => {
       const current = round.id === CR_CONSULTATION.id
       const document = crConsulteeDocument(consultee, round.id)
+      const ref = consultee.abbr + '-' + String(rounds.indexOf(round) + 1).padStart(2, '0')
+      const lastRep = reps.map(rep => rep.date).sort().pop()
       const phase = {
         id: round.id,
+        ref,
         title: round.title,
+        documentTitle: document.title,
         when: current ? CR_CONSULTATION.dates : round.month,
-        fileName: document.fileName,
+        received: socSdsDate(current ? lastRep : round.date),
+        fileName: ref + '_' + document.fileName.replace(new RegExp('^' + consultee.abbr + '_'), ''),
         docHref: CR + '/consultees/' + consultee.id + '?_doc=' + round.id,
         intro: document.intro,
         current,
@@ -3401,7 +3784,6 @@ function socSdsPhases (consultee) {
       }
       if (current) {
         // The representations, gathered under the policy each is about, in plan order.
-        const reps = getCrRepresentations().filter(rep => rep.consulteeId === consultee.id)
         POLICIES.filter(policy => reps.some(rep => rep.policyRef === policy.ref)).forEach(policy => {
           const onPolicy = reps.filter(rep => rep.policyRef === policy.ref).sort((a, b) => a.date < b.date ? -1 : 1)
           phase.commentedOn.push({
@@ -3412,7 +3794,7 @@ function socSdsPhases (consultee) {
           })
           phase.sections.push({
             heading: 'Policy ' + policy.ref + ': ' + policy.title,
-            paragraphs: onPolicy.map(rep => ({ text: rep.text, ref: rep.id, type: rep.commentType, colour: CR_COMMENT_COLOURS[rep.commentType] }))
+            comments: onPolicy.map(rep => ({ text: rep.text, rep: rep.id, type: rep.commentType, colour: CR_COMMENT_COLOURS[rep.commentType], policies: [policyView(policy.ref)] }))
           })
         })
       } else {
@@ -3426,12 +3808,18 @@ function socSdsPhases (consultee) {
           })
           phase.sections.push({
             heading: theme.title,
-            paragraphs: [{ text: theme.previous.text, type, colour: CR_COMMENT_COLOURS[type] }]
+            comments: [{ text: theme.previous.text, type, colour: CR_COMMENT_COLOURS[type], policies: theme.policies.map(policyView) }]
           })
         })
       }
+      // Numbered as the MIQs are: sections 1, 2 …, comments 1.1, 1.2 …
+      phase.sections.forEach((section, index) => {
+        section.number = String(index + 1)
+        section.comments.forEach((comment, commentIndex) => { comment.number = section.number + '.' + (commentIndex + 1) })
+      })
       return phase
     })
+    .reverse()
 }
 
 router.get(SOC_SDS, (req, res) => {
@@ -3461,8 +3849,139 @@ router.post(SOC_SDS, (req, res) => {
 // plan order, with the ones that set the amount, type, location or timing of development marked.
 // Each policy has an id (policy-<ref>) so audit log entries can link to it. Registered before
 // .../statement-of-compliance/:socVariant, which would otherwise take "policies" as a variant.
-router.get('/plan/make/gateway-preparation/statement-of-compliance/policies', (req, res) => {
-  const base = '/plan/make/gateway-preparation/statement-of-compliance'
+// --- Connecting representations, policies and evidence to requirements ---
+//
+// One set of connections, socLinks (getSocLinks below): { <requirement ref>: { <row id>: [keys] } }.
+// Besides the data file's policy:/page:/document: keys, two kinds resolved here because they need
+// the session or another prototype's data:
+//   rep:<REP id>        a consultation representation (Managing consultation responses)
+//   evidence:<item id>  a tagged evidence item in Manage sources (getEvidenceItems)
+// Requirement pages add and remove them through Add/Remove; anywhere a representation, policy or
+// evidence item is shown, `appRequirementConnections` lists the requirements it is connected to and
+// links to the shared Connect to requirements page (SOC_CONNECT), which works on the same data.
+// Registered before .../statement-of-compliance/:socVariant, which would take "connect" as a variant.
+const SOC_CONNECT = '/plan/make/gateways/statement-of-compliance/connect'
+const SOC_CONNECT_KINDS = ['policy', 'rep', 'evidence']
+
+function socShorten (text, length) {
+  const value = String(text || '').trim()
+  return value.length > length ? value.slice(0, length - 1).replace(/\s+\S*$/, '') + '…' : value
+}
+
+// Any link key, with the session where it needs it: { key, text, href, kind }.
+function socResolveAny (req, key) {
+  const [kind, ...rest] = String(key).split(':')
+  const id = rest.join(':')
+  if (kind === 'rep') {
+    const rep = getCrRepresentation(id)
+    return rep
+      ? { key, kind, text: 'Representation ' + rep.id + ', ' + rep.consulteeName + ' (' + rep.policyRef + ', ' + rep.commentType.toLowerCase() + ')', href: CR + '/officer?_rep=' + encodeURIComponent(rep.id) }
+      : null
+  }
+  if (kind === 'evidence') {
+    const item = getEvidenceItems(req).find(candidate => candidate.id === id)
+    if (!item) return null
+    const what = item.type === 'table' ? item.reference : '“' + socShorten(item.text, 70) + '”'
+    return { key, kind, text: 'Evidence: ' + (item.source ? item.source + ', ' : '') + what, href: '/plan/sources/library?applied=1#evidence-' + encodeURIComponent(item.id) }
+  }
+  const link = socResolveLink(key)
+  return link ? Object.assign({ kind }, link) : null
+}
+
+// The Add evidence select's options: the data file's, then every representation and evidence item.
+function socAllLinkOptions (req) {
+  return socLinkOptions().concat([
+    {
+      label: 'Consultation representations',
+      options: getCrRepresentations().slice().sort((a, b) => a.id.localeCompare(b.id))
+        .map(rep => ({ value: 'rep:' + rep.id, text: rep.id + ' ' + rep.consulteeName + ' (' + rep.policyRef + ', ' + rep.commentType.toLowerCase() + ')' }))
+    },
+    {
+      label: 'Evidence',
+      options: getEvidenceItems(req).map(item => ({ value: 'evidence:' + item.id, text: socResolveAny(req, 'evidence:' + item.id).text.replace(/^Evidence: /, '') }))
+    }
+  ])
+}
+
+// Every requirement part a key is connected to, in plan order.
+function socConnectionsFor (req, key) {
+  const links = getSocLinks(req)
+  const found = []
+  getRequirements().forEach(requirement => {
+    socLinkRows(requirement.ref).forEach(row => {
+      if ((links[requirement.ref] && links[requirement.ref][row.id] || []).includes(key)) {
+        found.push({
+          ref: requirement.ref,
+          short: requirement.ref.replace('Regulation ', ''),
+          title: requirement.title,
+          rowId: row.id,
+          part: row.requirement,
+          href: socRequirementHref('draft', requirement.ref) + '#where-met'
+        })
+      }
+    })
+  })
+  return found
+}
+
+function socConnectHref (key, returnTo) {
+  return SOC_CONNECT + '?_item=' + encodeURIComponent(key) + (returnTo ? '&_returnTo=' + encodeURIComponent(returnTo) : '')
+}
+
+// Only paths on this site are followed back.
+function socSafeReturn (value) {
+  const path = String(value || '')
+  return path.startsWith('/') && !path.startsWith('//') ? path : ''
+}
+
+function socConnectItem (req) {
+  const key = String(req.query._item || req.body._item || '')
+  return SOC_CONNECT_KINDS.includes(key.split(':')[0]) ? socResolveAny(req, key) : null
+}
+
+router.get(SOC_CONNECT, (req, res) => {
+  const item = socConnectItem(req)
+  if (!item) return res.redirect('/plan/make')
+  const connected = socConnectionsFor(req, item.key)
+  const options = getRequirements().map(requirement => ({
+    label: requirement.ref + ' ' + requirement.title,
+    options: socLinkRows(requirement.ref)
+      .filter(row => !connected.some(connection => connection.ref === requirement.ref && connection.rowId === row.id))
+      .map(row => ({ value: requirement.ref + '|' + row.id, text: requirement.ref.replace('Regulation ', '') + ': ' + row.requirement }))
+  })).filter(group => group.options.length)
+  res.render('statement-of-compliance/connect.html', {
+    item,
+    kindName: { policy: 'policy', rep: 'representation', evidence: 'evidence' }[item.kind],
+    connected,
+    options,
+    returnTo: socSafeReturn(req.query._returnTo),
+    error: req.query._error === 'choose'
+  })
+})
+
+router.post(SOC_CONNECT, (req, res) => {
+  const item = socConnectItem(req)
+  if (!item) return res.redirect('/plan/make')
+  const links = getSocLinks(req)
+  const returnTo = socSafeReturn(req.body._returnTo)
+  const back = socConnectHref(item.key, returnTo)
+  const action = String(req.body._action || '')
+  const target = action.startsWith('remove:') ? action.slice('remove:'.length) : String(req.body._target || '')
+  const [ref, rowId] = target.split('|')
+  const row = getRequirement(ref) && socLinkRows(ref).find(candidate => candidate.id === rowId)
+  if (!row) return res.redirect(back + (action.startsWith('remove:') ? '' : '&_error=choose'))
+  links[ref] = links[ref] || {}
+  const keys = links[ref][rowId] = links[ref][rowId] || []
+  if (action.startsWith('remove:')) {
+    links[ref][rowId] = keys.filter(key => key !== item.key)
+  } else if (!keys.includes(item.key)) {
+    keys.push(item.key)
+  }
+  res.redirect(back)
+})
+
+router.get('/plan/make/gateways/statement-of-compliance/policies', (req, res) => {
+  const base = '/plan/make/gateways/statement-of-compliance'
   const areas = []
   POLICIES.forEach(policy => {
     let area = areas.find(candidate => candidate.name === policy.policyArea)
@@ -3476,7 +3995,7 @@ router.get('/plan/make/gateway-preparation/statement-of-compliance/policies', (r
     })
   })
   // Back to wherever in the statement the user came from (a requirement page, usually).
-  let backHref = base
+  let backHref = '/plan/make'
   try {
     const from = new URL(req.get('referer') || '')
     if (from.pathname.startsWith(base + '/') && from.pathname !== req.path) backHref = from.pathname
@@ -3696,7 +4215,10 @@ function socRequirementRows (variant) {
     ref: requirement.ref,
     title: requirement.title,
     status: getRequirementStatus(requirement.ref, variant),
-    href: '/plan/make/gateway-preparation/statement-of-compliance/' + variant + '/requirements/' + encodeURIComponent(requirement.ref)
+    // legislation.gov.uk has no anchors for a regulation's lettered paragraphs, so every
+    // requirement links to regulation 32 itself.
+    regulationHref: SOC_REGULATION_URL,
+    href: '/plan/make/gateways/statement-of-compliance/' + variant + '/requirements/' + encodeURIComponent(requirement.ref)
   }))
 }
 
@@ -3707,9 +4229,11 @@ const SOC_PDF = {
   completed: { size: '486 KB', pages: 24 }
 }
 
-router.get('/plan/make/gateway-preparation/statement-of-compliance/:socVariant', (req, res) => {
-  const variant = req.params.socVariant
-  res.render('statement-of-compliance/checklist.html', {
+// Everything the statement's content needs (statement-of-compliance/partials/statement-body.html
+// and the requirements table), shared by the checklist and Prepare for Gateway 3's statement task.
+// The share link is always the statement's own address, wherever it is shown.
+function socStatementLocals (req, variant) {
+  return {
     variant,
     requirements: socRequirementRows(variant),
     regulationUrl: SOC_REGULATION_URL,
@@ -3718,15 +4242,19 @@ router.get('/plan/make/gateway-preparation/statement-of-compliance/:socVariant',
       ...SOC_PDF[variant],
       date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     },
-    shareUrl: req.protocol + '://' + req.get('host') + req.path
-  })
+    shareUrl: req.protocol + '://' + req.get('host') + '/plan/make/gateways/statement-of-compliance/' + variant
+  }
+}
+
+router.get('/plan/make/gateways/statement-of-compliance/:socVariant', (req, res) => {
+  res.render('statement-of-compliance/checklist.html', socStatementLocals(req, req.params.socVariant))
 })
 
 // Where each requirement is met: the links officers add to each part of a requirement, as
 // { <requirement ref>: { <row id>: [link keys] } }, seeded from the data file's LINK_ROWS and
 // stamped like the other prototypes' state. Shared by the draft and completed statements: where
 // a requirement is met doesn't depend on which snapshot you're reading.
-const SOC_LINKS_SCHEMA_VERSION = 2
+const SOC_LINKS_SCHEMA_VERSION = 3
 
 function getSocLinks (req) {
   if (req.session.data.socLinksSchemaVersion !== SOC_LINKS_SCHEMA_VERSION) {
@@ -3737,24 +4265,30 @@ function getSocLinks (req) {
 }
 
 function socRequirementHref (variant, ref) {
-  return '/plan/make/gateway-preparation/statement-of-compliance/' + variant + '/requirements/' + encodeURIComponent(ref)
+  return '/plan/make/gateways/statement-of-compliance/' + variant + '/requirements/' + encodeURIComponent(ref)
 }
 
-router.get('/plan/make/gateway-preparation/statement-of-compliance/:socVariant/requirements/:ref', (req, res) => {
+router.get('/plan/make/gateways/statement-of-compliance/:socVariant/requirements/:ref', (req, res) => {
   const variant = req.params.socVariant
   const requirement = getRequirement(req.params.ref)
-  if (!requirement) return res.redirect('/plan/make/gateway-preparation/statement-of-compliance/' + variant)
+  if (!requirement) return res.redirect('/plan/make/gateways/statement-of-compliance/' + variant)
 
   const links = getSocLinks(req)[requirement.ref] || {}
   res.render('statement-of-compliance/requirements/show.html', {
     variant,
     requirement,
-    linkRows: socLinkRows(requirement.ref).map(row => ({
-      id: row.id,
-      requirement: row.requirement,
-      links: (links[row.id] || []).map(socResolveLink).filter(Boolean)
-    })),
-    linkOptions: socLinkOptions(),
+    linkRows: socLinkRows(requirement.ref).map(row => {
+      const rowLinks = (links[row.id] || []).map(key => socResolveAny(req, key)).filter(Boolean)
+      return {
+        id: row.id,
+        requirement: row.requirement,
+        links: rowLinks,
+        status: socRowStatus(requirement.ref, row, variant, rowLinks.length),
+        addHref: socRequirementHref(variant, requirement.ref) + '/add/' + encodeURIComponent(row.id),
+        removeHref: socRequirementHref(variant, requirement.ref) + '/remove/' + encodeURIComponent(row.id)
+      }
+    }),
+    rowStatusColours: SOC_ROW_STATUS_COLOURS,
     status: getRequirementStatus(requirement.ref, variant),
     statusColours: STATEMENT_STATUS_COLOURS,
     regulationUrl: SOC_REGULATION_URL,
@@ -3765,36 +4299,72 @@ router.get('/plan/make/gateway-preparation/statement-of-compliance/:socVariant/r
 
 // One form for the table: `_action` is `add` (with `_row` and `_link`) or
 // `remove:<row id>:<link key>`. A link already in the row isn't added twice.
-router.post('/plan/make/gateway-preparation/statement-of-compliance/:socVariant/requirements/:ref', (req, res) => {
+// Add or remove evidence for one part of a requirement: each its own page, reached from the row's
+// Actions in the requirement's evidence table. Add's select offers every policy, page and document
+// not already linked to that part (linkOptions in the data file); Remove ticks what to take off.
+function socEvidenceRow (req, res, next) {
   const variant = req.params.socVariant
   const requirement = getRequirement(req.params.ref)
-  if (!requirement) return res.redirect('/plan/make/gateway-preparation/statement-of-compliance/' + variant)
-
+  if (!requirement) return res.redirect('/plan/make/gateways/statement-of-compliance/' + variant)
+  const row = socLinkRows(requirement.ref).find(candidate => candidate.id === req.params.rowId)
+  const backHref = socRequirementHref(variant, requirement.ref)
+  if (!row) return res.redirect(backHref)
   const state = getSocLinks(req)
   const links = state[requirement.ref] || (state[requirement.ref] = {})
-  const rowIds = socLinkRows(requirement.ref).map(row => row.id)
-  const action = String(req.body._action || '')
+  req.socRow = { variant, requirement, row, backHref, links, keys: links[row.id] || [] }
+  next()
+}
 
-  if (action === 'add') {
-    const rowId = String(req.body._row || rowIds[0] || '')
-    const key = String(req.body._link || '')
-    if (rowIds.includes(rowId) && socResolveLink(key)) {
-      links[rowId] = links[rowId] || []
-      if (!links[rowId].includes(key)) links[rowId].push(key)
-    }
-  } else if (action.startsWith('remove:')) {
-    const [rowId, ...rest] = action.slice('remove:'.length).split(':')
-    const key = rest.join(':')
-    if (links[rowId]) links[rowId] = links[rowId].filter(candidate => candidate !== key)
-  }
-  res.redirect(socRequirementHref(variant, requirement.ref) + '#where-met')
+router.get('/plan/make/gateways/statement-of-compliance/:socVariant/requirements/:ref/add/:rowId', socEvidenceRow, (req, res) => {
+  const { variant, requirement, row, backHref, keys } = req.socRow
+  res.render('statement-of-compliance/requirements/add.html', {
+    variant,
+    requirement,
+    row,
+    backHref,
+    linked: keys.map(key => socResolveAny(req, key)).filter(Boolean),
+    linkOptions: socAllLinkOptions(req)
+      .map(group => Object.assign({}, group, { options: group.options.filter(option => !keys.includes(option.value)) }))
+      .filter(group => group.options.length),
+    error: req.query._error === 'choose'
+  })
+})
+
+router.post('/plan/make/gateways/statement-of-compliance/:socVariant/requirements/:ref/add/:rowId', socEvidenceRow, (req, res) => {
+  const { row, backHref, links } = req.socRow
+  const key = String(req.body._link || '')
+  if (!socResolveAny(req, key)) return res.redirect(req.path + '?_error=choose')
+  links[row.id] = links[row.id] || []
+  if (!links[row.id].includes(key)) links[row.id].push(key)
+  res.redirect(backHref + '#where-met')
+})
+
+router.get('/plan/make/gateways/statement-of-compliance/:socVariant/requirements/:ref/remove/:rowId', socEvidenceRow, (req, res) => {
+  const { variant, requirement, row, backHref, keys } = req.socRow
+  if (!keys.length) return res.redirect(backHref + '#where-met')
+  res.render('statement-of-compliance/requirements/remove.html', {
+    variant,
+    requirement,
+    row,
+    backHref,
+    linked: keys.map(key => socResolveAny(req, key)).filter(Boolean),
+    error: req.query._error === 'choose'
+  })
+})
+
+router.post('/plan/make/gateways/statement-of-compliance/:socVariant/requirements/:ref/remove/:rowId', socEvidenceRow, (req, res) => {
+  const { row, backHref, links } = req.socRow
+  const chosen = [].concat(req.body._links || []).map(String)
+  if (!chosen.length) return res.redirect(req.path + '?_error=choose')
+  links[row.id] = (links[row.id] || []).filter(key => !chosen.includes(key))
+  res.redirect(backHref + '#where-met')
 })
 
 // A placeholder viewer for the materials linked from the audit log (the notice, a consultation
 // summary, the self-assessment, and so on) — there's no real document behind any of them, so
 // this renders the title only rather than pretending to show real content.
-router.get('/plan/make/gateway-preparation/statement-of-compliance/documents/:title', (req, res) => {
-  if (!isKnownDocument(req.params.title)) return res.redirect('/plan/make/gateway-preparation/statement-of-compliance')
+router.get('/plan/make/gateways/statement-of-compliance/documents/:title', (req, res) => {
+  if (!isKnownDocument(req.params.title)) return res.redirect('/plan/make')
 
   res.render('statement-of-compliance/documents/show.html', {
     title: req.params.title
@@ -8478,7 +9048,7 @@ function miqCompliance (req, state, question, refs) {
         ref,
         title: requirement ? requirement.title : '',
         status: getRequirementStatus(ref, 'completed'),
-        href: '/plan/make/gateway-preparation/statement-of-compliance/completed/requirements/' + encodeURIComponent(ref)
+        href: '/plan/make/gateways/statement-of-compliance/completed/requirements/' + encodeURIComponent(ref)
       }
     }),
     policies: refs.map(miqPolicyView),

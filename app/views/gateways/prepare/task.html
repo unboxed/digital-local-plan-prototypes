@@ -1,0 +1,300 @@
+{% extends "gateways/prepare/layout.html" %}
+
+{% set pageName = task.title %}
+
+{% block pageContent %}
+
+{{ govukBreadcrumbs({ items: [
+  { text: "Prepare for Gateway 3", href: g3Base },
+  { text: task.title }
+] }) }}
+
+<div class="dlp-pm-page-head">
+  <h1 class="govuk-heading-xl govuk-!-margin-bottom-4">{{ task.title }}</h1>
+  {{ pmStatusTag(task.status) }}
+</div>
+<p class="govuk-body-l dlp-pm-lede govuk-!-margin-top-3">{{ task.description }}</p>
+
+{% if task.requirements %}
+
+  {# The statement itself, as on its own page: the draft while preparing, the completed
+     statement once Gateway 3 is complete. #}
+  <div class="dlp-pm-measure">
+    <h2 class="govuk-heading-l">{{ "Draft" if variant == "draft" else "Completed" }} statement of compliance</h2>
+    {% include "statement-of-compliance/partials/statement-body.html" %}
+    <hr class="govuk-section-break govuk-section-break--visible govuk-section-break--l" />
+  </div>
+  {{ socRequirementList(requirements, statusColours, { caption: "Requirements" }) }}
+
+{% elif task.slug == "political-approval" %}
+
+  {% if meeting %}
+    {# Saved: the chosen meeting, the way on to publishing, and Cancel to choose again. #}
+    <h2 class="govuk-heading-m">Meeting for political approval</h2>
+    <dl class="govuk-summary-list dlp-pm-measure">
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Meeting</dt>
+        <dd class="govuk-summary-list__value">{{ meeting.name }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Date</dt>
+        <dd class="govuk-summary-list__value">{{ meeting.when }}</dd>
+      </div>
+    </dl>
+    <p class="govuk-body">
+      <a class="govuk-link" href="{{ publishHref }}">Publish the plan for the meeting</a>
+    </p>
+    <form method="post" action="{{ g3Base }}/political-approval" novalidate>
+      <button type="submit" name="_action" value="cancel" class="govuk-button govuk-button--secondary" data-module="govuk-button">
+        Cancel<span class="govuk-visually-hidden"> this meeting and choose another</span>
+      </button>
+    </form>
+  {% else %}
+    {% if meetingError %}
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            <li><a href="#meeting-{{ meetings[0].id }}">Select a meeting for political approval</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    <form method="post" action="{{ g3Base }}/political-approval" novalidate>
+      <div class="govuk-form-group{% if meetingError %} govuk-form-group--error{% endif %}">
+        <fieldset class="govuk-fieldset" aria-describedby="meeting-hint{% if meetingError %} meeting-error{% endif %}">
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+            <h2 class="govuk-fieldset__heading">Select a meeting for political approval</h2>
+          </legend>
+          <div class="govuk-hint" id="meeting-hint">Upcoming meetings that can approve submitting the plan for examination.</div>
+          {% if meetingError %}
+          <p id="meeting-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> Select a meeting for political approval</p>
+          {% endif %}
+          <div class="govuk-radios" data-module="govuk-radios">
+            {% for m in meetings %}
+            <div class="govuk-radios__item">
+              <input class="govuk-radios__input" id="meeting-{{ m.id }}" name="_meeting" type="radio" value="{{ m.id }}" aria-describedby="meeting-{{ m.id }}-hint">
+              <label class="govuk-label govuk-radios__label" for="meeting-{{ m.id }}">{{ m.name }}</label>
+              <div id="meeting-{{ m.id }}-hint" class="govuk-hint govuk-radios__hint">{{ m.when }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+      <button type="submit" class="govuk-button" data-module="govuk-button">Save</button>
+    </form>
+  {% endif %}
+
+{% elif task.slug == "programme-officer" %}
+
+  {% if officer %}
+    {# Invited: who, and when. Change clears the invite to enter someone else. #}
+    <h2 class="govuk-heading-m">Programme officer</h2>
+    <dl class="govuk-summary-list dlp-pm-measure">
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Name</dt>
+        <dd class="govuk-summary-list__value">{{ officer.firstName }} {{ officer.lastName }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Email</dt>
+        <dd class="govuk-summary-list__value">{{ officer.email }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Postal address</dt>
+        <dd class="govuk-summary-list__value">{{ g3AddressLines(officer) }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Invite</dt>
+        <dd class="govuk-summary-list__value">Sent {{ officer.invitedAt }}</dd>
+      </div>
+    </dl>
+    <p class="govuk-body dlp-pm-measure">
+      {{ officer.firstName }} has been invited to the Plan Making Tool. Once they accept, they can
+      see the plan and manage the examination programme.
+    </p>
+    <form method="post" action="{{ g3Base }}/programme-officer" novalidate>
+      <button type="submit" name="_action" value="change" class="govuk-button govuk-button--secondary" data-module="govuk-button">
+        Change programme officer
+      </button>
+    </form>
+  {% else %}
+    {% set e = officerErrors or {} %}
+    {% set v = officerValues or {} %}
+    <div class="dlp-pm-measure">
+    {% if officerErrorList and officerErrorList.length %}
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            {% for item in officerErrorList %}<li><a href="{{ item.href }}">{{ item.text }}</a></li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <h2 class="govuk-heading-m">Programme officer’s details</h2>
+    <p class="govuk-body">
+      The programme officer will be invited to the Plan Making Tool. They’ll get an email with a
+      link to set up their account, then they can see the plan and manage the examination
+      programme with you.
+    </p>
+
+    <form method="post" action="{{ g3Base }}/programme-officer" novalidate>
+      {% for field in [
+        { name: "firstName", label: "First name", autocomplete: "given-name", classes: "govuk-!-width-two-thirds" },
+        { name: "lastName", label: "Last name", autocomplete: "family-name", classes: "govuk-!-width-two-thirds" },
+        { name: "email", label: "Email address", autocomplete: "email", type: "email", classes: "", hint: "We’ll send the invite to this address." }
+      ] %}
+      <div class="govuk-form-group{% if e[field.name] %} govuk-form-group--error{% endif %}">
+        <label class="govuk-label" for="officer-{{ field.name }}">{{ field.label }}</label>
+        {% if field.hint %}<div class="govuk-hint" id="officer-{{ field.name }}-hint">{{ field.hint }}</div>{% endif %}
+        {% if e[field.name] %}<p id="officer-{{ field.name }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ e[field.name] }}</p>{% endif %}
+        <input class="govuk-input {{ field.classes }}{% if e[field.name] %} govuk-input--error{% endif %}" id="officer-{{ field.name }}" name="_{{ field.name }}" type="{{ field.type or 'text' }}" value="{{ v[field.name] }}" autocomplete="{{ field.autocomplete }}" spellcheck="false"{% if field.hint or e[field.name] %} aria-describedby="{% if field.hint %}officer-{{ field.name }}-hint{% endif %}{% if e[field.name] %} officer-{{ field.name }}-error{% endif %}"{% endif %}>
+      </div>
+      {% endfor %}
+      {{ g3AddressFields({ id: "officer", legend: "Postal address", values: v, errors: e }) }}
+      <button type="submit" class="govuk-button" data-module="govuk-button">Send Invite</button>
+    </form>
+    </div>
+  {% endif %}
+
+{% elif task.slug == "hearings" %}
+
+  <section id="venue" aria-labelledby="venue-heading">
+  {% if venue and not editingVenue %}
+    {# Saved: the venue, with Change and Remove. #}
+    <h2 class="govuk-heading-m" id="venue-heading">Hearings venue</h2>
+    <dl class="govuk-summary-list dlp-pm-measure">
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Venue</dt>
+        <dd class="govuk-summary-list__value">{{ venue.name }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Address</dt>
+        <dd class="govuk-summary-list__value">{{ g3AddressLines(venue) }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Details for participants</dt>
+        <dd class="govuk-summary-list__value">{{ venue.details or "None given" }}</dd>
+      </div>
+    </dl>
+    <form method="post" action="{{ g3Base }}/hearings" novalidate>
+      <div class="govuk-button-group">
+        <button type="submit" name="_action" value="change" class="govuk-button govuk-button--secondary" data-module="govuk-button">Change venue</button>
+        <button type="submit" name="_action" value="remove" class="govuk-button govuk-button--warning" data-module="govuk-button">Remove venue</button>
+      </div>
+    </form>
+  {% else %}
+    {% set e = venueErrors or {} %}
+    {% set v = venueValues or venue or {} %}
+    <div class="dlp-pm-measure">
+    {% if venueErrorList and venueErrorList.length %}
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            {% for item in venueErrorList %}<li><a href="{{ item.href }}">{{ item.text }}</a></li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <h2 class="govuk-heading-m" id="venue-heading">{{ "Change the venue" if venue else "Add a venue for the hearings" }}</h2>
+    <p class="govuk-body">Where the examination hearings will be held. Participants and the inspector will be told the venue with the hearing programme.</p>
+
+    <form method="post" action="{{ g3Base }}/hearings" novalidate>
+      <div class="govuk-form-group{% if e.name %} govuk-form-group--error{% endif %}">
+        <label class="govuk-label govuk-label--s" for="venue-name">Venue name</label>
+        <div class="govuk-hint" id="venue-name-hint">For example, the building and the room or hall.</div>
+        {% if e.name %}<p id="venue-name-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ e.name }}</p>{% endif %}
+        <input class="govuk-input{% if e.name %} govuk-input--error{% endif %}" id="venue-name" name="_name" type="text" value="{{ v.name }}" aria-describedby="venue-name-hint{% if e.name %} venue-name-error{% endif %}">
+      </div>
+
+      {{ g3AddressFields({ id: "venue", legend: "Venue address", values: v, errors: e }) }}
+
+      <div class="govuk-form-group">
+        <h3 class="govuk-label-wrapper">
+          <label class="govuk-label govuk-label--m" for="venue-details">Details for participants (optional)</label>
+        </h3>
+        <div class="govuk-hint" id="venue-details-hint">For example, step-free access, hearing loops, parking or the public gallery.</div>
+        <textarea class="govuk-textarea" id="venue-details" name="_details" rows="4" aria-describedby="venue-details-hint">{{ v.details }}</textarea>
+      </div>
+
+      <div class="govuk-button-group">
+        <button type="submit" class="govuk-button" data-module="govuk-button">Save venue</button>
+        {% if venue %}<a class="govuk-link" href="{{ g3Base }}/hearings">Cancel</a>{% endif %}
+      </div>
+    </form>
+    </div>
+  {% endif %}
+  </section>
+
+  <div class="govuk-inset-text dlp-pm-measure govuk-!-margin-top-8">
+    <p class="govuk-body govuk-!-margin-bottom-0">The rest of preparing for the hearings, such as the participants and the evidence the inspector may ask for, has not been built yet.</p>
+  </div>
+
+{% elif task.slug == "additional-information" %}
+
+  {# Two summaries, each sent for review. A reviewer's decision comes back here. #}
+  {% for doc in reviewDocs %}
+  <div class="dlp-pm-card">
+    <div class="dlp-pm-card__body">
+      <div class="dlp-pm-card__head">
+        <h2 class="govuk-heading-m dlp-pm-card__title">
+          <a class="govuk-link" href="{{ doc.href }}">{{ doc.title }}</a>
+        </h2>
+        <strong class="govuk-tag dlp-pm-tag {{ doc.status.classes }}">{{ doc.status.text }}</strong>
+      </div>
+      <p class="govuk-body dlp-pm-card__description">{{ doc.description }}</p>
+      {% if doc.review %}
+      <p class="govuk-body-s dlp-pm-muted">
+        {% if doc.review.status == "awaiting" %}Sent to {{ doc.review.approver.name }} on {{ doc.review.sentAt }}.
+        {% elif doc.review.status == "changes" %}{{ doc.review.approver.name }} asked for changes on {{ doc.review.decidedAt }}: “{{ doc.review.comment }}”
+        {% else %}Approved by {{ doc.review.approver.name }} on {{ doc.review.decidedAt }}.{% endif %}
+      </p>
+      {% endif %}
+      {% if doc.canSend %}
+      <a href="{{ doc.sendHref }}" role="button" draggable="false" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">
+        Send for review<span class="govuk-visually-hidden">: {{ doc.name }}</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  {% if doc.review and doc.review.status == "awaiting" %}
+  {{ appHandoff({
+    text: "In the real service " + doc.review.approver.name + " would be emailed a link to review it.",
+    href: doc.reviewHref,
+    linkText: "Switch to " + doc.review.approver.name + " to review it"
+  }) }}
+  {% endif %}
+  {% endfor %}
+
+{% elif task.status == "Cannot start" %}
+
+  <div class="govuk-inset-text dlp-pm-measure">
+    <p class="govuk-body govuk-!-margin-bottom-0">{{ task.lockedReason }}</p>
+  </div>
+  {{ appHandoff({
+    text: "Gateway 3 would be completed by the Planning Inspectorate. Use this to see the tasks once it is.",
+    action: g3Base + "/reset",
+    fields: { _stage: "complete", _keep: "meeting" },
+    buttonText: "Switch to Gateway 3 complete"
+  }) }}
+
+{% else %}
+
+  <div class="govuk-inset-text dlp-pm-measure">
+    <p class="govuk-body govuk-!-margin-bottom-0">This part of the prototype has not been built yet.</p>
+  </div>
+
+{% endif %}
+
+<p class="govuk-body"><a class="govuk-link" href="{{ g3Base }}">Back to Prepare for Gateway 3</a></p>
+
+{% endblock %}

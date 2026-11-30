@@ -1,0 +1,39 @@
+{#
+  GOV.UK's multiple-fields address pattern
+  (https://design-system.service.gov.uk/patterns/addresses/), for Prepare for Gateway 3's forms.
+  Fields are posted as `_addressLine1`, `_addressLine2`, `_town`, `_county` and `_postcode`, and
+  read back by g3ReadFields in app/routes.js.
+
+  g3AddressFields({ id, legend, values, errors }) — `id` prefixes the inputs' ids (as the error
+  summary's links expect: "#<id>-<field>").
+  g3AddressLines(address) — an address back out, one part per line, leaving out blank ones.
+#}
+{% macro g3AddressFields(params) %}
+{% set v = params.values or {} %}
+{% set e = params.errors or {} %}
+<div class="govuk-form-group">
+  <fieldset class="govuk-fieldset">
+    <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+      <h3 class="govuk-fieldset__heading">{{ params.legend or "Address" }}</h3>
+    </legend>
+    {% for field in [
+      { name: "addressLine1", label: "Address line 1", autocomplete: "address-line1" },
+      { name: "addressLine2", label: "Address line 2 (optional)", autocomplete: "address-line2" },
+      { name: "town", label: "Town or city", autocomplete: "address-level2", classes: "govuk-!-width-two-thirds" },
+      { name: "county", label: "County (optional)", classes: "govuk-!-width-two-thirds" },
+      { name: "postcode", label: "Postcode", autocomplete: "postal-code", classes: "govuk-input--width-10" }
+    ] %}
+    {% set id = params.id + "-" + field.name %}
+    <div class="govuk-form-group{% if e[field.name] %} govuk-form-group--error{% endif %}">
+      <label class="govuk-label" for="{{ id }}">{{ field.label }}</label>
+      {% if e[field.name] %}<p id="{{ id }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ e[field.name] }}</p>{% endif %}
+      <input class="govuk-input {{ field.classes }}{% if e[field.name] %} govuk-input--error{% endif %}" id="{{ id }}" name="_{{ field.name }}" type="text" value="{{ v[field.name] }}"{% if field.autocomplete %} autocomplete="{{ field.autocomplete }}"{% endif %}{% if e[field.name] %} aria-describedby="{{ id }}-error"{% endif %}>
+    </div>
+    {% endfor %}
+  </fieldset>
+</div>
+{% endmacro %}
+
+{% macro g3AddressLines(address) %}
+{% for line in [address.address, address.addressLine1, address.addressLine2, address.town, address.county, address.postcode] %}{% if line %}{{ line }}<br>{% endif %}{% endfor %}
+{% endmacro %}

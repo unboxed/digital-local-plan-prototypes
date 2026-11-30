@@ -1,0 +1,99 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = ("Error: " if error else "") + "Connect to requirements: " + item.text %}
+
+{#
+  Connect a policy, representation or evidence item to the requirements of regulation 32. Reached
+  from appRequirementConnections wherever one is shown; the same connections appear in each
+  requirement's "Evidence of meeting requirement" table.
+#}
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    {% if returnTo %}<a class="govuk-back-link" href="{{ returnTo }}">Back</a>{% endif %}
+
+    {% if error %}
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            <li><a href="#soc-target">Choose a requirement</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <span class="govuk-caption-l">Statement of compliance</span>
+    <h1 class="govuk-heading-xl">Connect to requirements</h1>
+
+    <dl class="govuk-summary-list">
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">{{ kindName | capitalize }}</dt>
+        <dd class="govuk-summary-list__value"><a class="govuk-link" href="{{ item.href }}">{{ item.text | replace("Evidence: ", "") }}</a></dd>
+      </div>
+    </dl>
+
+    <form method="post" action="" novalidate>
+      <input type="hidden" name="_item" value="{{ item.key }}">
+      <input type="hidden" name="_returnTo" value="{{ returnTo }}">
+
+      <h2 class="govuk-heading-m">Connected requirements</h2>
+      {% if connected.length %}
+      <div class="dlp-soc-table-wrap">
+      <table class="govuk-table">
+        <caption class="govuk-visually-hidden">Requirements this {{ kindName }} is connected to</caption>
+        <thead class="govuk-table__head">
+          <tr class="govuk-table__row">
+            <th scope="col" class="govuk-table__header">Regulation</th>
+            <th scope="col" class="govuk-table__header">Requirement</th>
+            <th scope="col" class="govuk-table__header">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="govuk-table__body">
+          {% for connection in connected %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header"><a class="govuk-link" href="{{ connection.href }}">{{ connection.short }}</a></th>
+            <td class="govuk-table__cell">{{ connection.title }}<br><span class="dlp-pm-muted govuk-body-s">{{ connection.part }}</span></td>
+            <td class="govuk-table__cell">
+              <button type="submit" name="_action" value="remove:{{ connection.ref }}|{{ connection.rowId }}" class="dlp-link-button">
+                Remove<span class="govuk-visually-hidden"> from {{ connection.short }}</span>
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}
+      <p class="govuk-body">Not connected to a requirement yet.</p>
+      {% endif %}
+
+      {% if options.length %}
+      <div class="govuk-form-group dlp-sds-field{% if error %} govuk-form-group--error{% endif %}">
+        <h2 class="govuk-label-wrapper">
+          <label class="govuk-label govuk-label--m" for="soc-target">Add a requirement</label>
+        </h2>
+        <div class="govuk-hint" id="soc-target-hint">The part of a regulation 32 requirement this {{ kindName }} helps to show is met.</div>
+        {% if error %}<p id="soc-target-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> Choose a requirement</p>{% endif %}
+        <select class="govuk-select dlp-sds-select{% if error %} govuk-select--error{% endif %}" id="soc-target" name="_target" aria-describedby="soc-target-hint{% if error %} soc-target-error{% endif %}">
+          <option value="">Choose a requirement</option>
+          {% for group in options %}
+          <optgroup label="{{ group.label }}">
+            {% for option in group.options %}<option value="{{ option.value }}">{{ option.text }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="govuk-button-group">
+        <button type="submit" name="_action" value="add" class="govuk-button" data-module="govuk-button">Connect</button>
+        {% if returnTo %}<a class="govuk-link" href="{{ returnTo }}">Done</a>{% endif %}
+      </div>
+      {% endif %}
+    </form>
+
+  </div>
+</div>
+{% endblock %}

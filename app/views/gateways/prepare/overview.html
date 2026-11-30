@@ -1,0 +1,37 @@
+{% extends "gateways/prepare/layout.html" %}
+
+{% set pageName = "Prepare for Gateway 3" %}
+
+{% block pageContent %}
+
+{{ govukBreadcrumbs({ items: [
+  { text: "Gateway 3 process", href: "/plan/make/gateways/gateway-3" },
+  { text: "Prepare for Gateway 3" }
+] }) }}
+
+<span class="govuk-caption-l">{{ stageName }}</span>
+<h1 class="govuk-heading-xl govuk-!-margin-bottom-4">Prepare for Gateway 3</h1>
+<p class="govuk-body-l dlp-pm-lede">
+  The tasks to finish before the plan is submitted for independent examination at Gateway 3.
+  Each one shows how far it has got and who is working on it.
+</p>
+<hr class="govuk-section-break govuk-section-break--visible govuk-section-break--l">
+
+{% if currentTasks.length %}
+  <h2 class="govuk-heading-m govuk-!-margin-bottom-2">Current actions</h2>
+  <p class="govuk-body">Your tasks before Gateway 3.</p>
+  {% for task in currentTasks %}{{ pmTaskCard(task, { headingLevel: 3 }) }}{% endfor %}
+{% endif %}
+
+{% if completedTasks.length %}
+  <details class="dlp-pm-completed" open>
+    <summary class="dlp-pm-completed__summary">
+      <span class="govuk-heading-m dlp-pm-completed__heading">View completed actions ({{ completedTasks.length }})</span>
+    </summary>
+    <div class="dlp-pm-completed__body">
+      {% for task in completedTasks %}{{ pmTaskCard(task, { headingLevel: 3 }) }}{% endfor %}
+    </div>
+  </details>
+{% endif %}
+
+{% endblock %}

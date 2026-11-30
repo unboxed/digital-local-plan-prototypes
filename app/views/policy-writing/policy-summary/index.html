@@ -1,4 +1,5 @@
-{% extends "layouts/main.html" %} {% set pageName = "View policy summary" %} {%
+{% extends "layouts/main.html" %}
+{% from "partials/requirement-connections/macro.njk" import appRequirementConnections with context %} {% set pageName = "View policy summary" %} {%
 block content %}
 
 <a class="govuk-back-link" href="/plan/make">Back to Make your plan</a>
@@ -43,6 +44,8 @@ block content %}
       </p>
 
       <p class="govuk-body">{{ policy.summary }}</p>
+
+      {{ appRequirementConnections("policy:" + policy.ref) }}
 
       <section class="dlp-policy-section">
         <h3 class="dlp-policy-section__heading">Evidence</h3>

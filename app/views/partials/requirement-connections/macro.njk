@@ -1,0 +1,29 @@
+{#
+  The regulation 32 requirements something is connected to, and a link to change them, for any
+  policy, consultation representation or evidence item shown elsewhere in the prototypes. The data
+  comes from res.locals (set for every page in app/routes.js), so a template needs only the key:
+
+    {% from "partials/requirement-connections/macro.njk" import appRequirementConnections with context %}
+    {{ appRequirementConnections("policy:" + policy.ref) }}
+    {{ appRequirementConnections("rep:" + rep.id) }}
+    {{ appRequirementConnections("evidence:" + item.id) }}
+
+  params (optional): { compact: true } for a single line, as on evidence cards.
+  A link, not a form, so it can sit inside another form (the officer's response form, say).
+#}
+{% macro appRequirementConnections(key, params) %}
+{% set connections = socConnected(key) %}
+<div class="dlp-req-connections{% if params and params.compact %} dlp-req-connections--compact{% endif %}">
+  <p class="dlp-req-connections__heading">Connected requirements</p>
+  {% if connections.length %}
+  <ul class="dlp-req-connections__list">
+    {% for connection in connections %}
+    <li><a class="govuk-link" href="{{ connection.href }}">{{ connection.short }}</a> {{ connection.title }}: {{ connection.part }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="dlp-req-connections__none">Not connected to a requirement yet.</p>
+  {% endif %}
+  <a class="govuk-link dlp-req-connections__change" href="{{ socConnectLink(key) }}">{{ "Change" if connections.length else "Connect to a requirement" }}<span class="govuk-visually-hidden"> {{ "connected requirements" if connections.length }}</span></a>
+</div>
+{% endmacro %}
