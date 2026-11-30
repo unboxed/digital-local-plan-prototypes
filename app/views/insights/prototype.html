@@ -13,6 +13,8 @@
 #}
 
 {% block content %}
+{{ govukBackLink({ text: "Back to all insights", href: "/insights" }) }}
+
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-two-thirds">
     <span class="govuk-caption-l">Insights</span>
@@ -92,8 +94,6 @@
     {% else %}
       <p class="govuk-body">No insights recorded yet.</p>
     {% endif %}
-
-    {{ govukBackLink({ text: "Back to all insights", href: "/insights", classes: "govuk-!-margin-top-6" }) }}
   </div>
 </div>
 {% endblock %}
