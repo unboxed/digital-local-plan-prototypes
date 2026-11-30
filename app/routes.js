@@ -10366,6 +10366,51 @@ router.get('/plan/:section/:slug', (req, res, next) => {
   res.render('plan/not-built', { feature, parent: { title: section.title, href: section.href } })
 })
 
+// --- Insights: what we learned about each prototype ---
+//
+// Internal research notes, from the prototype insights register (app/data/insights-data.json,
+// read through app/data/insights.js). Not part of the service being prototyped, so it sits
+// outside /plan, with its own item in the header nav.
+//
+//   /insights                 every prototype, grouped by theme
+//   /insights/:slug           one prototype: its link, summary and Miro frames
+//   /insights/:slug/all       its raw insights, filtered by ?_type, ?_source, ?_role, ?_screen
+//
+// The filter fields start with "_" so the kit doesn't save them into the session: a filtered
+// view is just its URL, which can be shared or reloaded.
+const INSIGHTS = require('./data/insights.js')
+
+router.get('/insights', (req, res) => {
+  res.render('insights/index', {
+    meta: INSIGHTS.META,
+    themes: INSIGHTS.getThemes(),
+    totals: INSIGHTS.getTotals()
+  })
+})
+
+function insightsNotFound (res) {
+  res.status(404).render('insights/not-found')
+}
+
+router.get('/insights/:insightsSlug', (req, res) => {
+  const prototype = INSIGHTS.getPrototype(req.params.insightsSlug)
+  if (!prototype) return insightsNotFound(res)
+  res.render('insights/prototype', { prototype })
+})
+
+router.get('/insights/:insightsSlug/all', (req, res) => {
+  const prototype = INSIGHTS.getPrototype(req.params.insightsSlug)
+  if (!prototype) return insightsNotFound(res)
+  const query = {}
+  INSIGHTS.FILTERS.forEach(filter => { query[filter.key] = req.query['_' + filter.key] })
+  res.render('insights/all', {
+    prototype,
+    meta: INSIGHTS.META,
+    result: INSIGHTS.getFilteredInsights(prototype.id, query),
+    linkifyText: INSIGHTS.linkifyText
+  })
+})
+
 // A moved prototype's page with no route of its own (the kit would have rendered it from the
 // URL): render it from its old view folder. `x` is views/<folder>/x.html or views/<folder>/x/index.html.
 const VIEWS_DIR = path.join(__dirname, 'views')

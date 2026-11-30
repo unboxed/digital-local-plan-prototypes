@@ -1,0 +1,99 @@
+{% extends "layouts/main.html" %}
+{% set pageName = prototype.name + " – Insights" %}
+
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+
+{#
+  One prototype's insights (/insights/:slug): its details, a link to the prototype, its value
+  proposition assumptions, the summary, its Miro frames (read through getMiroFrames, see
+  app/data/insights.js) and a link to the raw insights. Every list can be empty, and says so.
+#}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <span class="govuk-caption-l">Insights</span>
+    <h1 class="govuk-heading-xl">{{ prototype.name }}</h1>
+
+    {{ govukSummaryList({
+      rows: [
+        { key: { text: "ID" }, value: { text: prototype.id } },
+        { key: { text: "Theme" }, value: { text: prototype.theme } },
+        { key: { text: "Service user" }, value: { text: prototype.serviceUser or "Not recorded" } },
+        { key: { text: "Scenario" }, value: { text: prototype.scenario or "Not recorded" } }
+      ]
+    }) }}
+
+    <h2 class="govuk-heading-m">View the prototype</h2>
+    {% if prototype.prototypeUrl %}
+      {{ govukButton({ text: "View the prototype", href: prototype.prototypeUrl, isStartButton: true }) }}
+    {% else %}
+      {{ govukInsetText({ text: "Prototype link not set." }) }}
+    {% endif %}
+
+    {% if prototype.valuePropositionAssumptions | length %}
+      <h2 class="govuk-heading-m">Value proposition {{ "assumption" if prototype.valuePropositionAssumptions | length == 1 else "assumptions" }}</h2>
+      <ul class="govuk-list govuk-list--bullet govuk-list--spaced">
+        {% for assumption in prototype.valuePropositionAssumptions %}
+          <li>{{ assumption }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <h2 class="govuk-heading-l govuk-!-margin-top-8">Summary insights</h2>
+    {% if prototype.summary.note %}
+      {{ govukInsetText({ text: prototype.summary.note }) }}
+    {% endif %}
+
+    <h3 class="govuk-heading-m">Working well</h3>
+    {% if prototype.summary.workingWell | length %}
+      <ul class="govuk-list govuk-list--bullet govuk-list--spaced">
+        {% for point in prototype.summary.workingWell %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="govuk-body">Nothing recorded yet.</p>
+    {% endif %}
+
+    <h3 class="govuk-heading-m">To improve</h3>
+    {% if prototype.summary.toImprove | length %}
+      <ul class="govuk-list govuk-list--bullet govuk-list--spaced">
+        {% for point in prototype.summary.toImprove %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="govuk-body">Nothing recorded yet.</p>
+    {% endif %}
+
+    {% if prototype.summary.status %}
+      <p class="govuk-hint">{{ prototype.summary.status }}</p>
+    {% endif %}
+
+    <h2 class="govuk-heading-l govuk-!-margin-top-8">Miro frames</h2>
+    {% if prototype.miroFrames | length %}
+      <ul class="govuk-list govuk-list--spaced">
+        {% for frame in prototype.miroFrames %}
+          <li>
+            <a class="govuk-link" href="{{ frame.url }}" target="_blank" rel="noreferrer noopener">{{ frame.name }} (opens in new tab)</a>
+            {% if frame.dateText %}<span class="govuk-body-s govuk-!-display-block dlp-insights-list__meta">{{ frame.dateText }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="govuk-body">No Miro frames recorded yet.</p>
+    {% endif %}
+
+    <h2 class="govuk-heading-l govuk-!-margin-top-8">Raw insights</h2>
+    {% if prototype.insightCount %}
+      <p class="govuk-body">
+        <a class="govuk-link" href="{{ prototype.allHref }}">View all {{ prototype.insightCount }} {{ "insight" if prototype.insightCount == 1 else "insights" }}<span class="govuk-visually-hidden"> about {{ prototype.name }}</span></a>
+      </p>
+    {% else %}
+      <p class="govuk-body">No insights recorded yet.</p>
+    {% endif %}
+
+    {{ govukBackLink({ text: "Back to all insights", href: "/insights", classes: "govuk-!-margin-top-6" }) }}
+  </div>
+</div>
+{% endblock %}

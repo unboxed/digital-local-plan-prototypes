@@ -48,6 +48,16 @@ function getMiroFrames (prototypeId) {
   return frames.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December']
+
+// "2026-09-01" as "1 September 2026"; anything else as it is.
+function formatDate (iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
+  if (!match) return iso || ''
+  return Number(match[3]) + ' ' + MONTHS[Number(match[2]) - 1] + ' ' + match[1]
+}
+
 function insightsFor (prototypeId) {
   return DATA.insights.filter(insight => insight.prototypeId === prototypeId)
 }
@@ -74,8 +84,8 @@ function prototypeView (prototype) {
       toImprove: summary.toImprove || [],
       status: summary.status || null
     },
-    miroFrames: frames,
-    latestMiroDate: frames.length ? frames[0].date : null,
+    miroFrames: frames.map(frame => Object.assign({}, frame, { dateText: formatDate(frame.date) })),
+    latestMiroDate: frames.length ? formatDate(frames[0].date) : null,
     insightCount: insights.length,
     typeCounts: countBy(insights, 'type', META.types)
   })
