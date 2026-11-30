@@ -30,7 +30,7 @@
 
 {% block pageContent %}
 
-{{ govukBackLink({ text: "Back", href: (ttBase if editing else ttBase + "/add") }) }}
+{{ govukBackLink({ text: "Back", href: (ttBase if editing else ttBase + ("/add/committee" if isCommittee else "/add")) }) }}
 
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-two-thirds">

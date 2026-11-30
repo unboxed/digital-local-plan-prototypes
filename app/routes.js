@@ -6614,12 +6614,26 @@ function pmTimetableRows (tool) {
 // Not in the service: added in the prototype. Kept apart from the required milestones, so the
 // service's validators and the export see only those.
 //
-//   /create-timetable/add                  upcoming committee meetings (?_committee, ?_year)
+//   /create-timetable/add                  choose: your own milestone or a committee meeting
+//   /create-timetable/add/committee        upcoming committee meetings (?_committee, ?_year)
 //   /create-timetable/add/committee/:ttCommitteeId   name a committee meeting as a milestone
 //   /create-timetable/add/custom           add your own milestone
 //   /create-timetable/extra/:ttExtraId     change one; /remove to remove it
 
 router.get(PM_TT + '/add', (req, res) => {
+  const tool = pmTimetableTool(getProjectManagement(req))
+  if (!tool.details) return res.redirect(PM_TT)
+  renderPmTimetable(req, res, 'add', {})
+})
+
+router.post(PM_TT + '/add', (req, res) => {
+  if (req.body._type === 'custom') return res.redirect(PM_TT + '/add/custom')
+  if (req.body._type === 'committee') return res.redirect(PM_TT + '/add/committee')
+  pmSetErrors(req, { type: 'Select the type of milestone you want to add' })
+  res.redirect(PM_TT + '/add')
+})
+
+router.get(PM_TT + '/add/committee', (req, res) => {
   const tool = pmTimetableTool(getProjectManagement(req))
   if (!tool.details) return res.redirect(PM_TT)
   const today = pmToday()
@@ -6652,7 +6666,7 @@ router.get(PM_TT + '/add', (req, res) => {
     group.meetings.push(Object.assign({}, meeting, { added: added[meeting.id] }))
   })
 
-  renderPmTimetable(req, res, 'add', {
+  renderPmTimetable(req, res, 'committees', {
     months,
     committees: PMD.TIMETABLE_COMMITTEE_NAMES,
     selectedCommittee: committee ? committee.slug : '',
@@ -6669,7 +6683,7 @@ function pmTimetableExtraForm (req, res, extra, locals) {
 
 router.get(PM_TT + '/add/committee/:ttCommitteeId', (req, res) => {
   const meeting = PMD.getTimetableCommittee(req.params.ttCommitteeId)
-  if (!meeting || meeting.date < pmToday()) return res.redirect(PM_TT + '/add')
+  if (!meeting || meeting.date < pmToday()) return res.redirect(PM_TT + '/add/committee')
   pmTimetableExtraForm(req, res, { type: 'committee', committeeId: meeting.id, eventDate: meeting.date, name: '', notes: '' }, {
     meeting,
     action: PM_TT + '/add/committee/' + meeting.id
@@ -6729,7 +6743,7 @@ function pmSaveTimetableExtra (req, res, extra, back, isNew) {
 
 router.post(PM_TT + '/add/committee/:ttCommitteeId', (req, res) => {
   const meeting = PMD.getTimetableCommittee(req.params.ttCommitteeId)
-  if (!meeting || meeting.date < pmToday()) return res.redirect(PM_TT + '/add')
+  if (!meeting || meeting.date < pmToday()) return res.redirect(PM_TT + '/add/committee')
   pmSaveTimetableExtra(req, res, { type: 'committee', committeeId: meeting.id, eventDate: meeting.date },
     PM_TT + '/add/committee/' + meeting.id, true)
 })
