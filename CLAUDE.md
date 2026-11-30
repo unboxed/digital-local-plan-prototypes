@@ -276,7 +276,7 @@ consultant's and the inspector's screens use their own headers).
    `site-map.js`, then **Insights** (`/insights`, see "Insights" below). The active nav item is `#1d8feb` (a precise brand blue, not a `govuk-colour()`
    tint); everything else is white — see `app/assets/sass/_service-header.scss`.
 2. `activeSection` is set by a `router.use` middleware at the top of `app/routes.js` from the
-   path: `'intro'` for `/` and `/start` (no nav row, as you haven't started a plan yet), `'home'`
+   path: `'intro'` for `/` and `/start` (the nav row has only Insights, as you haven't started a plan yet), `'home'`
    for `/plan` and its dashboard features, otherwise the section whose `href` the path starts
    with. The same middleware sets `siteSections`, `planName` and `planTypeName` for every template.
 
