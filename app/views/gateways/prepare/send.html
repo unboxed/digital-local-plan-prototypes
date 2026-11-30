@@ -1,0 +1,72 @@
+{% extends "gateways/prepare/layout.html" %}
+
+{% set pageName = ("Error: " if errors.approver else "") + "Send for review: " + doc.name %}
+
+{# Send a summary for review: who to, and a message. As Publish plan versions' approval request. #}
+{% block pageContent %}
+
+{{ govukBreadcrumbs({ items: [
+  { text: "Prepare for Gateway 3", href: g3Base },
+  { text: "Review additional information", href: g3Base + "/additional-information" },
+  { text: "Send for review" }
+] }) }}
+
+<div class="dlp-pm-measure">
+{% if errors.approver %}
+<div class="govuk-error-summary" data-module="govuk-error-summary">
+  <div role="alert">
+    <h2 class="govuk-error-summary__title">There is a problem</h2>
+    <div class="govuk-error-summary__body">
+      <ul class="govuk-list govuk-error-summary__list">
+        <li><a href="#approver-{{ approvers[0].id }}">{{ errors.approver }}</a></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<span class="govuk-caption-l">{{ doc.name }}</span>
+<h1 class="govuk-heading-xl">Send for review</h1>
+
+<p class="govuk-body">
+  The reviewer will check the summary and either approve it or ask for changes. You can see their
+  decision on Review additional information.
+</p>
+
+<form method="post" action="" novalidate>
+  <div class="govuk-form-group{% if errors.approver %} govuk-form-group--error{% endif %}">
+    <fieldset class="govuk-fieldset"{% if errors.approver %} aria-describedby="approver-error"{% endif %}>
+      <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+        <h2 class="govuk-fieldset__heading">Who should review it?</h2>
+      </legend>
+      {% if errors.approver %}
+      <p id="approver-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.approver }}</p>
+      {% endif %}
+      <div class="govuk-radios" data-module="govuk-radios">
+        {% for approver in approvers %}
+        <div class="govuk-radios__item">
+          <input class="govuk-radios__input" id="approver-{{ approver.id }}" name="_approver" type="radio" value="{{ approver.id }}"{% if values.approver == approver.id %} checked{% endif %}>
+          <label class="govuk-label govuk-radios__label" for="approver-{{ approver.id }}">{{ approver.name }}</label>
+          <div class="govuk-hint govuk-radios__hint">{{ approver.role }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="govuk-form-group">
+    <h2 class="govuk-label-wrapper">
+      <label class="govuk-label govuk-label--m" for="message">Message (optional)</label>
+    </h2>
+    <div class="govuk-hint" id="message-hint">Anything the reviewer should know.</div>
+    <textarea class="govuk-textarea" id="message" name="_message" rows="4" aria-describedby="message-hint">{{ values.message }}</textarea>
+  </div>
+
+  <div class="govuk-button-group">
+    <button type="submit" class="govuk-button" data-module="govuk-button">Send for review</button>
+    <a class="govuk-link" href="{{ g3Base }}/additional-information">Cancel</a>
+  </div>
+</form>
+</div>
+
+{% endblock %}

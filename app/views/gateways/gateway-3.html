@@ -23,6 +23,22 @@
     <hr class="govuk-section-break govuk-section-break--visible govuk-section-break--m" />
 
     <div class="govuk-!-margin-bottom-6">
+      <h2 class="govuk-heading-m">Prepare for Gateway 3</h2>
+      <p class="govuk-body">
+        The tasks before the plan is submitted, as a task list: the statement of compliance,
+        political approval, additional information, the programme officer and the hearings. The
+        assessor’s report stays locked until Gateway 3 is complete.
+      </p>
+      {# Each entry sets the prototype's stage, so they POST. #}
+      <form method="post" action="{{ prepareBase }}/reset" novalidate>
+        <div class="govuk-button-group">
+          <button type="submit" name="_stage" value="preparing" class="govuk-button" data-module="govuk-button">Preparing for Gateway 3</button>
+          <button type="submit" name="_stage" value="complete" class="govuk-button govuk-button--secondary" data-module="govuk-button">Gateway 3 complete</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="govuk-!-margin-bottom-6">
       <h2 class="govuk-heading-m">
         <a class="govuk-link" href="/plan/make/gateways/statement-of-compliance/completed">Completed statement of compliance</a>
       </h2>

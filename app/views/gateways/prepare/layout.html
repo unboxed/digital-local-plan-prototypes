@@ -1,0 +1,33 @@
+{#
+  Every page in Prepare for Gateway 3: Getting ready's sidebar layout, with the task list the route
+  builds (renderG3 in app/routes.js). Pages extend this and fill in `pageContent`.
+#}
+
+{% extends "layouts/main-with-sidebar.html" %}
+
+{% from "partials/side-navigation/macro.njk" import appSideNavigation %}
+{% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
+{% from "partials/handoff/macro.njk" import appHandoff %}
+{% from "project-management/make-your-plan/partials/macros.html" import pmTaskCard, pmStatusTag %}
+{% from "statement-of-compliance/partials/requirement-list.html" import socRequirementList %}
+{% from "gateways/prepare/partials/address.html" import g3AddressFields, g3AddressLines %}
+
+{% block sideNavigation %}
+  {{ appSideNavigation({ title: "Prepare for Gateway 3", sections: sidebarSections, ariaLabel: "Prepare for Gateway 3" }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="dlp-pm-page">
+    {% if flash %}
+      <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="g3-flash-title" data-module="govuk-notification-banner">
+        <div class="govuk-notification-banner__header">
+          <h2 class="govuk-notification-banner__title" id="g3-flash-title">Success</h2>
+        </div>
+        <div class="govuk-notification-banner__content">
+          <p class="govuk-notification-banner__heading">{{ flash }}</p>
+        </div>
+      </div>
+    {% endif %}
+    {% block pageContent %}{% endblock %}
+  </div>
+{% endblock %}

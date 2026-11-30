@@ -1,4 +1,5 @@
 {% extends "consultations/managing-responses/partials/layout.html" %}
+{% from "partials/requirement-connections/macro.njk" import appRequirementConnections with context %}
 
 {% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
 {% from "consultations/managing-responses/partials/macros.html" import crSideBySideFilters, crRepList, crComparison, crLpaResponse, crTag %}
@@ -45,6 +46,8 @@
           </div>
         {% endif %}
       {% endcall %}
+
+      {{ appRequirementConnections("rep:" + selected.id) }}
 
       {% if preview and selected.hasResponse %}
         <section class="dlp-cr-preview" id="preview" aria-labelledby="preview-heading" tabindex="-1">

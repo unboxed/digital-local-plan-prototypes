@@ -54,17 +54,16 @@
     {% endif %}
 
     {% if linkRows.length %}
-    {# One form: the Remove buttons in the table and the Add a link controls below it. #}
-    <form method="post" action="" novalidate id="where-met">
-      {# Pressing Enter submits with the form's first button, which would otherwise be a Remove. #}
-      <button type="submit" name="_action" value="add" class="govuk-visually-hidden" tabindex="-1" aria-hidden="true">Add link</button>
-
+    {# Adding and removing evidence each open their own page, from the row's Actions. #}
+    <div class="dlp-soc-table-wrap" id="where-met">
       <table class="govuk-table">
         <caption class="govuk-table__caption govuk-table__caption--m">Evidence of meeting requirement</caption>
         <thead class="govuk-table__head">
           <tr class="govuk-table__row">
             <th scope="col" class="govuk-table__header">Requirement</th>
-            <th scope="col" class="govuk-table__header">Links</th>
+            <th scope="col" class="govuk-table__header">Link to evidence of requirement</th>
+            <th scope="col" class="govuk-table__header">Status of requirement</th>
+            <th scope="col" class="govuk-table__header">Actions</th>
           </tr>
         </thead>
         <tbody class="govuk-table__body">
@@ -77,9 +76,6 @@
                 {% for link in row.links %}
                 <li class="dlp-soc-links__item">
                   <a class="govuk-link" href="{{ link.href }}"{% if link.newTab %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ link.text }}{% if link.newTab %}<span class="govuk-visually-hidden"> (opens in a new tab)</span>{% endif %}</a>
-                  <button type="submit" name="_action" value="remove:{{ row.id }}:{{ link.key }}" class="dlp-link-button dlp-soc-links__remove">
-                    Remove<span class="govuk-visually-hidden"> {{ link.text }} from {{ row.requirement | lower }}</span>
-                  </button>
                 </li>
                 {% endfor %}
               </ul>
@@ -87,42 +83,22 @@
               <span class="dlp-pd-muted">None linked</span>
               {% endif %}
             </td>
+            <td class="govuk-table__cell">
+              <strong class="govuk-tag govuk-tag--{{ rowStatusColours[row.status] }} dlp-soc-row-status">{{ row.status }}</strong>
+            </td>
+            <td class="govuk-table__cell">
+              <ul class="govuk-list dlp-soc-actions">
+                <li><a class="govuk-link" href="{{ row.addHref }}">Add<span class="govuk-visually-hidden"> evidence for {{ row.requirement | lower }}</span></a></li>
+                {% if row.links.length %}
+                <li><a class="govuk-link" href="{{ row.removeHref }}">Remove<span class="govuk-visually-hidden"> evidence from {{ row.requirement | lower }}</span></a></li>
+                {% endif %}
+              </ul>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
-
-      <fieldset class="govuk-fieldset dlp-soc-add-link">
-        <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Add a link</legend>
-        <div class="dlp-pd-inline-field">
-          {% if linkRows.length > 1 %}
-          <div class="govuk-form-group dlp-sds-field">
-            <label class="govuk-label" for="soc-link-row">Part of the requirement</label>
-            <select class="govuk-select dlp-sds-select" id="soc-link-row" name="_row">
-              {% for row in linkRows %}
-              <option value="{{ row.id }}">{{ row.requirement }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          {% else %}
-          <input type="hidden" name="_row" value="{{ linkRows[0].id }}">
-          {% endif %}
-          <div class="govuk-form-group dlp-sds-field">
-            <label class="govuk-label" for="soc-link">Policy, page or document</label>
-            <select class="govuk-select dlp-sds-select" id="soc-link" name="_link">
-              {% for group in linkOptions %}
-              <optgroup label="{{ group.label }}">
-                {% for option in group.options %}
-                <option value="{{ option.value }}">{{ option.text }}</option>
-                {% endfor %}
-              </optgroup>
-              {% endfor %}
-            </select>
-          </div>
-          <button type="submit" name="_action" value="add" class="govuk-button govuk-button--secondary" data-module="govuk-button">Add link</button>
-        </div>
-      </fieldset>
-    </form>
+    </div>
     {% endif %}
 
     <h2 class="govuk-heading-m govuk-!-margin-top-6">Evidence</h2>

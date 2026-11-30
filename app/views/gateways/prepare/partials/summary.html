@@ -1,0 +1,25 @@
+{#
+  One of Review additional information's summaries (DOCUMENTS in app/data/gateway-3.js): its
+  introduction and table. Shown to the officer (document.html) and the reviewer (review.html).
+  Expects `doc`.
+#}
+<p class="govuk-body">{{ doc.intro }}</p>
+<div class="dlp-soc-table-wrap">
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-table__caption--s govuk-visually-hidden">{{ doc.name }}</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        {% for column in doc.columns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in doc.rows %}
+      <tr class="govuk-table__row">
+        {% for cell in row %}
+          {% if loop.first %}<th scope="row" class="govuk-table__header">{{ cell }}</th>{% else %}<td class="govuk-table__cell">{{ cell }}</td>{% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

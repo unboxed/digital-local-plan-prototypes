@@ -176,8 +176,75 @@ completing Gateways 2 and 3. It lists three prototypes in `site-map.js`:
 - **Gateway 2 process** (`/plan/make/gateways/gateway-2`, `views/gateways/gateway-2.html`): a
   landing page for the draft statement of compliance and Gateway 2 progress check (which is also
   still listed under View the plan).
-- **Gateway 3 process** (`/plan/make/gateways/gateway-3`): the completed statement of compliance
-  and the statement of general conformity with the London Plan (the GLA page below).
+- **Gateway 3 process** (`/plan/make/gateways/gateway-3`): Prepare for Gateway 3 (below), the
+  completed statement of compliance and the statement of general conformity with the London Plan
+  (the GLA page below).
+
+### Prepare for Gateway 3
+
+`/plan/make/gateways/gateway-3/prepare` (`views/gateways/prepare/`, content in
+`app/data/gateway-3.js`) uses Getting ready's task list pattern: its own sidebar layout
+(`gateways/prepare/layout.html`, the shared side navigation with status icons) and Getting
+ready's `pmTaskCard` and `pmStatusTag` for the overview's cards and each task's page. Six tasks:
+Complete statement of compliance, Get political approval for examination, Review additional
+information, Appoint a programme officer, Preparation for hearings and View assessor's report.
+
+- **The only state is the stage**, `gateway3Stage` (a plain string): `preparing` or `complete`,
+  set by the two buttons on the Gateway 3 process page (`POST .../prepare/reset`, `_stage`).
+- **Statuses are fixed per stage** in the data file, apart from the statement of compliance's,
+  which `g3Tasks` derives from the statement itself (the draft while preparing, the completed
+  statement once complete), with a progress bar of requirements fully met.
+- **View assessor's report is locked (Cannot start) while preparing.** Its card shows why and no
+  link (`pmTaskCard` hides the link for Cannot start); its page explains and has a "Prototype only"
+  panel to switch to Gateway 3 complete. Once complete it is Not started, with a View button.
+- **The Complete statement of compliance task page shows the statement itself**, inside the
+  sidebar layout: the draft while preparing, the completed statement once Gateway 3 is complete.
+  Its content (intro, PDF version, share link) is `statement-of-compliance/partials/statement-body.html`,
+  included by both that page and the checklist, then the shared `socRequirementList` table; the
+  locals come from `socStatementLocals` in routes.js. The share link is always the statement's own
+  address.
+- **Get political approval for examination** has radios of upcoming meetings (`MEETINGS` in
+  `gateway-3.js`, invented dates after the prototype's today), headed "Select a meeting for
+  political approval", and Save (`POST .../prepare/political-approval`, `_meeting`; none chosen is
+  an error). Once saved, the page shows the meeting, a link on to Publish plan versions' Share or
+  publish (`/plan/manage/versions/share?_new=1`) and Cancel (`_action` `cancel`), which clears it
+  to choose again. The choice is `gateway3Meeting` (the meeting's id); while preparing it makes the
+  task In progress. The stage buttons on Gateway 3 process clear it; the locked report's
+  "Prototype only" panel keeps it (`_keep`).
+- **Review additional information** has two summaries (`DOCUMENTS` in `gateway-3.js`, invented
+  content): View summary of representations in relation to requirements, and View summary of
+  changes from Gateway 2. Each is a card with its review status (Not sent, Awaiting review,
+  Changes requested, Approved), a link to the summary (`.../additional-information/:g3Doc`,
+  `document.html`, in the sidebar layout) and **Send for review** (`/send`: one of
+  `PV.APPROVERS` and an optional message), shown while not sent or after changes are requested.
+  The reviewer's screen (`/review`, `review.html`, no task sidebar) follows Publish plan versions'
+  publishing approval: "Logged in as" the chosen reviewer, the status, review information, the
+  contents, then Approve or Request changes (a comment required), replaced by the decision once
+  made. "Prototype only" panels cross between the officer (Danny Dyer) and the reviewer. State is
+  `gateway3Reviews` (`{<id>: {status, sentBy, sentTo, sentAt, message, decidedAt, comment}}`,
+  through `g3Reviews`); the stage buttons empty it, or seed both approved for Gateway 3 complete.
+  While preparing, the task's status follows the reviews (Not started, In progress, Completed
+  once both are approved). `g3Sender()` is a function because `PMD` is declared further down
+  routes.js.
+- **Appoint a programme officer** is a form (first name, last name, email, and a postal address
+  in GOV.UK's multiple-fields address pattern: address line 1, line 2 (optional), town or city,
+  county (optional), postcode; the email is checked for an @ and a dot, and the postcode must be a
+  full UK one, stored in capitals with one space), under text saying the programme officer
+  will be invited to the Plan Making Tool, with a **Send Invite** button (`POST
+  .../prepare/programme-officer`). Once sent it shows their details and the date, and "Change
+  programme officer" (`_action` `change`) clears it. Stored as `gateway3ProgrammeOfficer`; while
+  preparing, the task is Not started until someone is invited, then Completed. Gateway 3 complete
+  seeds `SEED_PROGRAMME_OFFICER` (invented). It was asked for "on the approval-1 page", taken to
+  mean this task; the publishing approval page is unchanged.
+- **Preparation for hearings** has the hearings venue: venue name, address and optional details
+  for participants (`POST .../prepare/hearings`), saved as `gateway3Venue` and shown with "Change
+  venue" (the form again, filled in, `?_change=venue`) and "Remove venue". While preparing, a venue
+  makes the task In progress. Gateway 3 complete seeds `SEED_VENUE` (the Guildhall, invented
+  details). The rest of hearings preparation is noted as not built.
+- **Addresses use GOV.UK's multiple-fields pattern everywhere in Prepare for Gateway 3**: the
+  `g3AddressFields` / `g3AddressLines` macros (`gateways/prepare/partials/address.html`) and
+  `G3_ADDRESS_FIELDS` / `g3ReadFields` in routes.js, shared by the programme officer and the venue.
+- **The other task pages say they haven't been built yet.**
 
 The statement of compliance has no landing page of its own any more: its checklist's back link
 goes to Gateway 2 (draft) or Gateway 3 (completed). `/plan/make/gateways` and
@@ -1372,9 +1439,18 @@ Gateway 3), linked from Gateway 2 process, and a completed variant, linked from 
   meet requirement** (the planned activity in the draft, "No further action required" in the
   completed statement), any confirmation, then the evidence table and the audit log.
 - **Every requirement has an "Evidence of meeting requirement" table**: one row per part of the
-  requirement (`LINK_ROWS` in the data file), each with **any number of links that officers add
-  and remove** on the page (one form: `_action` `add` with `_row` and `_link`, or
-  `remove:<row id>:<key>`; a visually hidden Add comes first so Enter doesn't press a Remove).
+  requirement (`LINK_ROWS` in the data file), with columns Requirement, Link to evidence of
+  requirement, Status of requirement and Actions. Each row has **any number of links that
+  officers add and remove**, through its Actions: Add and Remove, both plain links, each opening
+  its own page (no form on the requirement page itself). Add (`.../requirements/:ref/add/:rowId`,
+  `requirements/add.html`) is a select of what isn't linked to that part yet, posting `_link`;
+  Remove (`.../remove/:rowId`, `requirements/remove.html`, shown only when the row has links) is
+  checkboxes posting `_links`. Both post back to their own address (choosing nothing shows an
+  error), share the `socEvidenceRow` middleware, and return to `#where-met`.
+- **A row's status is derived, never stored** (`getRowStatus`): Not yet met with no evidence
+  linked, otherwise Met when the requirement is Fully met and In progress when it isn't, except
+  that a partly met draft's rows flagged `draftMet` in `LINK_ROWS` are Met. Grey, light blue and
+  green tags (`ROW_STATUS_COLOURS`).
   The links are session data, `socLinks` (`{<ref>: {<row id>: [keys]}}`), read only through
   `getSocLinks`, seeded by `startingLinks()` and stamped with `SOC_LINKS_SCHEMA_VERSION` (**bump it
   when `LINK_ROWS` changes**). They are shared by the draft and completed statements. A link is
@@ -1394,6 +1470,30 @@ Gateway 3), linked from Gateway 2 process, and a completed variant, linked from 
   same targets as the table. An entry with a `document` and no `href` opens the placeholder
   viewer, named by its title. Placeholder titles used only in a table are added to
   `DOCUMENT_TITLES` too, so the viewer accepts them.
+
+### Connecting representations, policies and evidence to requirements
+
+Policies, consultation representations and tagged evidence items can be connected to any part of
+a regulation 32 requirement from **both sides**, through the one set of connections, `socLinks`:
+
+- **From the requirement:** its Add page offers representations (`rep:<REP id>`) and evidence
+  items (`evidence:<item id>`) as well as policies, pages and documents (`socAllLinkOptions`).
+- **From the item:** wherever one is shown, the shared `appRequirementConnections(key, params)`
+  (`partials/requirement-connections/macro.njk`) lists the requirements it is connected to (each
+  linking to the draft requirement's evidence table) and links to **Connect to requirements**
+  (`.../statement-of-compliance/connect?_item=<key>&_returnTo=<path>`, `connect.html`): a table of
+  connections with Remove, and a select of requirement parts (`<ref>|<row id>`) to add. It is a
+  link, not a form, so it can sit inside other forms. It is on the policy summary, Policies in the
+  proposed plan, the officer's side-by-side representation, and every evidence card (compact).
+- **How:** `socResolveAny(req, key)` resolves every kind (representations and evidence need the
+  session or another prototype's data, so they are resolved in routes.js, not the data file);
+  `socConnectionsFor(req, key)` is the reverse lookup. A middleware at the top of routes.js puts
+  `socConnected(key)` and `socConnectLink(key)` on `res.locals` for every page, so the macro
+  needs only the key. **Import the macro `with context`**, and import anything that uses it (the
+  evidence card) `with context` too, or the locals aren't visible inside it and the page 500s.
+- Evidence cards now carry `id="evidence-<id>"`, which the evidence links point at
+  (`/plan/sources/library?applied=1#evidence-<id>`). Representations link to the officer view
+  (`?_rep=`), which shows a linked representation even when the filters would hide it.
 
 ### General conformity with the London Plan (regulation 32(j))
 

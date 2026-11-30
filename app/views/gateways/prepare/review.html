@@ -1,0 +1,132 @@
+{% extends "layouts/main.html" %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% from "partials/handoff/macro.njk" import appHandoff %}
+
+{% set pageName = ("Error: " if errorList.length else "") + "Review: " + doc.name %}
+
+{#
+  The reviewer's screen for one summary, after Publish plan versions' publishing approval
+  (project-management/publish-plan-versions/approval.html): what was sent, the content, then the
+  decision. Once decided, the decision replaces the form.
+#}
+{% block content %}
+<div class="govuk-grid-row">
+<div class="govuk-grid-column-two-thirds">
+{% if errorList.length %}
+  {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorList }) }}
+{% endif %}
+{% if flash %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="g3-review-flash" data-module="govuk-notification-banner">
+  <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="g3-review-flash">Success</h2></div>
+  <div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ flash }}</p></div>
+</div>
+{% endif %}
+
+<span class="govuk-caption-m">Review for Gateway 3</span>
+<h1 class="govuk-heading-xl govuk-!-margin-bottom-3">{{ doc.name }}</h1>
+<p class="govuk-body-s dlp-pm-muted govuk-!-margin-bottom-3">Logged in as {{ viewer }}</p>
+<p class="govuk-body"><strong class="govuk-tag {{ doc.status.classes }}">{{ doc.status.text }}</strong></p>
+
+<h2 class="govuk-heading-m">Review information</h2>
+<dl class="govuk-summary-list">
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Plan</dt>
+    <dd class="govuk-summary-list__value">{{ planName }}</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">For</dt>
+    <dd class="govuk-summary-list__value">Submission at Gateway 3</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Sent by</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.sentBy }} on {{ doc.review.sentAt }}</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Sent to</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.approver.name }}, {{ doc.review.approver.role }}</dd>
+  </div>
+  {% if doc.review.message %}
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Message</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.message }}</dd>
+  </div>
+  {% endif %}
+</dl>
+
+<h2 class="govuk-heading-m govuk-!-margin-top-7">Contents</h2>
+</div>
+</div>
+
+{# The table needs the full width. #}
+{% include "gateways/prepare/partials/summary.html" %}
+
+<div class="govuk-grid-row">
+<div class="govuk-grid-column-two-thirds">
+{% if doc.review.status == "awaiting" %}
+<form method="post" action="" novalidate class="govuk-!-margin-top-7">
+  {% set commentHtml %}
+  {{ govukTextarea({
+    id: "comment",
+    name: "_comment",
+    rows: 4,
+    value: values.comment,
+    label: { text: "What needs to change?" },
+    hint: { text: doc.review.sentBy + " will see this with the summary." },
+    errorMessage: { text: errors.comment } if errors.comment
+  }) }}
+  {% endset %}
+  {{ govukRadios({
+    idPrefix: "decision",
+    name: "_decision",
+    fieldset: { legend: { text: "Your decision", classes: "govuk-fieldset__legend--m" } },
+    errorMessage: { text: errors.decision } if errors.decision,
+    items: [
+      {
+        value: "approve",
+        text: "Approve",
+        hint: { text: "It will be submitted with the plan at Gateway 3." },
+        checked: values.decision == "approve"
+      },
+      {
+        value: "changes",
+        text: "Request changes",
+        hint: { text: "You can add a comment before sending it back to " + doc.review.sentBy + "." },
+        checked: values.decision == "changes",
+        conditional: { html: commentHtml }
+      }
+    ]
+  }) }}
+  <div class="govuk-button-group">
+    <button type="submit" class="govuk-button" data-module="govuk-button">Confirm decision</button>
+    <a class="govuk-link" href="{{ g3Base }}/additional-information">Cancel</a>
+  </div>
+</form>
+{% else %}
+<h2 class="govuk-heading-m govuk-!-margin-top-7">Decision</h2>
+<dl class="govuk-summary-list">
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Decision</dt>
+    <dd class="govuk-summary-list__value">{{ doc.status.text }}</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Decided on</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.decidedAt }}</dd>
+  </div>
+  {% if doc.review.comment %}
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">What needs to change</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.comment }}</dd>
+  </div>
+  {% endif %}
+</dl>
+{{ appHandoff({
+  text: "In the real service " + doc.review.sentBy + " would be told the decision.",
+  href: g3Base + "/additional-information",
+  linkText: "Switch back to " + doc.review.sentBy
+}) }}
+{% endif %}
+</div>
+</div>
+{% endblock %}

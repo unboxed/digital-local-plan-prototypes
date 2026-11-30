@@ -1,0 +1,59 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = ("Error: " if error else "") + "Remove evidence: " + requirement.ref %}
+
+{# Remove evidence from one part of a requirement, from that row's Remove action. #}
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <a class="govuk-back-link" href="{{ backHref }}#where-met">Back to {{ requirement.ref }}</a>
+
+    {% if error %}
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            <li><a href="#soc-remove-1">Select the evidence to remove</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <form method="post" action="" novalidate>
+      <div class="govuk-form-group{% if error %} govuk-form-group--error{% endif %}">
+        <fieldset class="govuk-fieldset" aria-describedby="soc-remove-hint{% if error %} soc-remove-error{% endif %}">
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--xl">
+            <span class="govuk-caption-xl">{{ requirement.ref }}: {{ requirement.title }}</span>
+            <h1 class="govuk-fieldset__heading">Remove evidence</h1>
+          </legend>
+          <div class="govuk-hint" id="soc-remove-hint">
+            Evidence linked to “{{ row.requirement }}”. Select all that should no longer be linked.
+          </div>
+          {% if error %}
+          <p id="soc-remove-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> Select the evidence to remove</p>
+          {% endif %}
+          <div class="govuk-checkboxes" data-module="govuk-checkboxes" id="soc-remove">
+            {% for link in linked %}
+            <div class="govuk-checkboxes__item">
+              <input class="govuk-checkboxes__input" id="soc-remove-{{ loop.index }}" name="_links" type="checkbox" value="{{ link.key }}">
+              <label class="govuk-label govuk-checkboxes__label" for="soc-remove-{{ loop.index }}">{{ link.text }}</label>
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="govuk-button-group">
+        <button type="submit" class="govuk-button govuk-button--warning" data-module="govuk-button">Remove evidence</button>
+        <a class="govuk-link" href="{{ backHref }}#where-met">Cancel</a>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

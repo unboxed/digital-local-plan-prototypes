@@ -1,0 +1,48 @@
+{% extends "gateways/prepare/layout.html" %}
+
+{% set pageName = doc.name %}
+
+{# One summary, as the officer sees it: its review status, the content, and Send for review. #}
+{% block pageContent %}
+
+{{ govukBreadcrumbs({ items: [
+  { text: "Prepare for Gateway 3", href: g3Base },
+  { text: "Review additional information", href: g3Base + "/additional-information" },
+  { text: doc.name }
+] }) }}
+
+<div class="dlp-pm-page-head">
+  <h1 class="govuk-heading-xl govuk-!-margin-bottom-4">{{ doc.name }}</h1>
+  <strong class="govuk-tag dlp-pm-tag {{ doc.status.classes }}">{{ doc.status.text }}</strong>
+</div>
+
+{% if doc.review %}
+<dl class="govuk-summary-list dlp-pm-measure">
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Sent to</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.approver.name }}, {{ doc.review.approver.role }}, on {{ doc.review.sentAt }}</dd>
+  </div>
+  {% if doc.review.decidedAt %}
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Decision</dt>
+    <dd class="govuk-summary-list__value">{{ doc.status.text }} on {{ doc.review.decidedAt }}</dd>
+  </div>
+  {% endif %}
+  {% if doc.review.comment %}
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">What needs to change</dt>
+    <dd class="govuk-summary-list__value">{{ doc.review.comment }}</dd>
+  </div>
+  {% endif %}
+</dl>
+{% endif %}
+
+<div class="dlp-pm-measure">{% include "gateways/prepare/partials/summary.html" %}</div>
+
+{% if doc.canSend %}
+<a href="{{ doc.sendHref }}" role="button" draggable="false" class="govuk-button" data-module="govuk-button">Send for review</a>
+{% endif %}
+
+<p class="govuk-body"><a class="govuk-link" href="{{ g3Base }}/additional-information">Back to Review additional information</a></p>
+
+{% endblock %}

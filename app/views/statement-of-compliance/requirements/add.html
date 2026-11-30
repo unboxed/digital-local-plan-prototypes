@@ -1,0 +1,80 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = ("Error: " if error else "") + "Add evidence: " + requirement.ref %}
+
+{# Add evidence to one part of a requirement, from that row's "Add evidence" link. #}
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <a class="govuk-back-link" href="{{ backHref }}#where-met">Back to {{ requirement.ref }}</a>
+
+    {% if error %}
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body">
+          <ul class="govuk-list govuk-error-summary__list">
+            <li><a href="#soc-link">Choose a policy, page or document</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <span class="govuk-caption-xl">{{ requirement.ref }}: {{ requirement.title }}</span>
+    <h1 class="govuk-heading-xl">Add evidence</h1>
+
+    <dl class="govuk-summary-list">
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Requirement</dt>
+        <dd class="govuk-summary-list__value">{{ row.requirement | legislationLinks }}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Evidence linked</dt>
+        <dd class="govuk-summary-list__value">
+          {% if linked.length %}
+          <ul class="govuk-list govuk-!-margin-bottom-0">
+            {% for link in linked %}<li>{{ link.text }}</li>{% endfor %}
+          </ul>
+          {% else %}
+          None yet
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+
+    <form method="post" action="" novalidate>
+      <div class="govuk-form-group dlp-sds-field{% if error %} govuk-form-group--error{% endif %}">
+        <h2 class="govuk-label-wrapper">
+          <label class="govuk-label govuk-label--m" for="soc-link">Policy, page or document</label>
+        </h2>
+        <div class="govuk-hint" id="soc-link-hint">
+          The evidence that shows this part of the requirement is met.
+        </div>
+        {% if error %}
+        <p id="soc-link-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> Choose a policy, page or document</p>
+        {% endif %}
+        <select class="govuk-select dlp-sds-select{% if error %} govuk-select--error{% endif %}" id="soc-link" name="_link" aria-describedby="soc-link-hint{% if error %} soc-link-error{% endif %}">
+          <option value="">Choose evidence</option>
+          {% for group in linkOptions %}
+          <optgroup label="{{ group.label }}">
+            {% for option in group.options %}
+            <option value="{{ option.value }}">{{ option.text }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="govuk-button-group">
+        <button type="submit" class="govuk-button" data-module="govuk-button">Add evidence</button>
+        <a class="govuk-link" href="{{ backHref }}#where-met">Cancel</a>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

@@ -240,6 +240,11 @@
 
 // --- Evidence of meeting requirement (requirements/show.html) ---------------------------------
 
+.dlp-soc-row-status {
+  max-width: none;
+  white-space: nowrap;
+}
+
 .dlp-soc-links {
   margin-bottom: 0;
 }
@@ -248,14 +253,16 @@
   margin-bottom: govuk-spacing(1);
 }
 
-.dlp-soc-links__remove {
-  @include govuk-font($size: 16);
-  margin-left: govuk-spacing(2);
+// Add and Remove in the evidence table's Actions column: plain links, one above the other.
+.dlp-soc-actions {
+  margin-bottom: 0;
+  white-space: nowrap;
+
+  li {
+    margin-bottom: govuk-spacing(1);
+  }
 }
 
-.dlp-soc-add-link {
-  margin-bottom: govuk-spacing(6);
-}
 
 // A sign-off on a requirement (regulation 32(f)): green-ruled once given, grey while pending.
 .dlp-soc-confirmation {
@@ -270,4 +277,39 @@
 
 .dlp-soc-confirmation__quote {
   margin: 0 0 govuk-spacing(3);
+}
+
+// --- Connected requirements (partials/requirement-connections), shown on policies,
+// representations and evidence items across the prototypes --------------------------------
+
+.dlp-req-connections {
+  @include govuk-font($size: 16);
+  border-left: 4px solid $govuk-border-colour;
+  margin: govuk-spacing(4) 0;
+  padding: govuk-spacing(1) 0 govuk-spacing(1) govuk-spacing(3);
+}
+
+.dlp-req-connections__heading {
+  @include govuk-font($size: 16, $weight: bold);
+  margin: 0 0 govuk-spacing(1);
+}
+
+.dlp-req-connections__list {
+  list-style: none;
+  margin: 0 0 govuk-spacing(1);
+  padding: 0;
+
+  li {
+    margin-bottom: govuk-spacing(1);
+  }
+}
+
+.dlp-req-connections__none {
+  @include govuk-font($size: 16);
+  color: $govuk-secondary-text-colour;
+  margin: 0 0 govuk-spacing(1);
+}
+
+.dlp-req-connections--compact {
+  margin: govuk-spacing(2) 0 0;
 }

@@ -121,7 +121,7 @@ const SECTIONS = [
           {
             title: 'Gateway 3 process',
             href: '/plan/make/gateways/gateway-3',
-            description: 'Submit the plan at Gateway 3: the completed statement of compliance, with the evidence for each requirement of regulation 32, and the statement of general conformity with the London Plan.'
+            description: 'Submit the plan at Gateway 3: a task list to prepare for it, the completed statement of compliance, with the evidence for each requirement of regulation 32, and the statement of general conformity with the London Plan.'
           }
         ]
       },

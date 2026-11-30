@@ -1,4 +1,5 @@
 {% extends "layouts/main.html" %}
+{% from "partials/requirement-connections/macro.njk" import appRequirementConnections with context %}
 
 {% set pageName = "Policies in the proposed plan" %}
 
@@ -33,7 +34,8 @@
         {% if policy.development %}
         <p class="govuk-!-margin-bottom-1"><strong class="govuk-tag govuk-tag--blue">Amount, type, location or timing of development</strong></p>
         {% endif %}
-        <p class="govuk-body-s govuk-!-margin-bottom-0">{{ policy.summary }}</p>
+        <p class="govuk-body-s govuk-!-margin-bottom-2">{{ policy.summary }}</p>
+        {{ appRequirementConnections("policy:" + policy.ref, { compact: true }) }}
       </li>
       {% endfor %}
     </ul>

@@ -1,6 +1,6 @@
 {% extends "layouts/main.html" %} {% set pageName = "Filtered results" %} {%
 block content %}
-{% from "evidence/partials/evidence-card.html" import evidenceCard %}
+{% from "evidence/partials/evidence-card.html" import evidenceCard with context %}
 
 {% include "evidence/partials/nav.html" %}
 

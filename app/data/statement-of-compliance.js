@@ -90,17 +90,17 @@ const LINK_ROWS = {
     { id: 'policies', requirement: 'Policies on the amount, type and location of development in its area, and the timetable for it', links: ['page:allPolicies'] }
   ],
   'Regulation 32(b)': [
-    { id: 'vision', requirement: 'A vision for how the area will change over the plan period', links: ['document:Vision and measurable outcomes'] },
+    { id: 'vision', requirement: 'A vision for how the area will change over the plan period', links: ['document:Vision and measurable outcomes'], draftMet: true },
     { id: 'outcomes', requirement: 'No more than ten measurable outcomes', links: ['document:Vision and measurable outcomes'] },
     { id: 'superseded', requirement: 'Policies the plan supersedes (regulation 11(4))', links: ['document:Schedule of superseded policies'] }
   ],
   'Regulation 32(c)': [
-    { id: 'mitigation', requirement: 'Mitigation of climate change', links: ['policy:DE1', 'policy:S16', 'policy:CE1'] },
+    { id: 'mitigation', requirement: 'Mitigation of climate change', links: ['policy:DE1', 'policy:S16', 'policy:CE1'], draftMet: true },
     { id: 'adaptation', requirement: 'Adaptation to climate change', links: ['policy:S15', 'policy:CR1', 'policy:CR2', 'policy:CR3'] },
     { id: 'assessment', requirement: 'Assessment of the plan’s contribution', links: ['document:Climate change mitigation and adaptation assessment'] }
   ],
   'Regulation 32(d)': [
-    { id: 'strategy', requirement: 'Taking account of the local nature recovery strategy', links: ['page:lnrs'] },
+    { id: 'strategy', requirement: 'Taking account of the local nature recovery strategy', links: ['page:lnrs'], draftMet: true },
     { id: 'policies', requirement: 'Policies on nature recovery', links: ['policy:S14', 'policy:OS2', 'policy:OS3', 'policy:OS4', 'policy:OS5'] }
   ],
   'Regulation 32(e)': [
@@ -119,23 +119,23 @@ const LINK_ROWS = {
     { id: 'published', requirement: 'Gateway 2 observations and advice, published', links: ['document:Gateway 2 observations and advice'] }
   ],
   'Regulation 32(i)': [
-    { id: 'advice', requirement: 'Gateway observations and advice (section 15CA(6)(a))', links: ['page:gateway2'] },
+    { id: 'advice', requirement: 'Gateway observations and advice (section 15CA(6)(a))', links: ['page:gateway2'], draftMet: true },
     { id: 'consultation', requirement: 'Consultation responses (section 15CA(6)(b))', links: ['page:consultationResponses'] },
-    { id: 'national-policy', requirement: 'National policy (section 15CA(6)(c) and (d))', links: ['page:nppf'] },
+    { id: 'national-policy', requirement: 'National policy (section 15CA(6)(c) and (d))', links: ['page:nppf'], draftMet: true },
     { id: 'development-plan', requirement: 'The rest of the development plan (section 15CA(6)(g))', links: ['page:sds'] },
     { id: 'self-assessment', requirement: 'The self-assessment summary (regulation 14(a))', links: ['page:gateway1Summary'] }
   ],
   'Regulation 32(j)': [
     { id: 'policy-map', requirement: 'Map of proposed local plan policies (34(1)(a))', links: ['page:policyMap'] },
-    { id: 'consultation-statement', requirement: 'Consultation and engagement statement (34(1)(c))', links: ['page:consultationStatement'] },
+    { id: 'consultation-statement', requirement: 'Consultation and engagement statement (34(1)(c))', links: ['page:consultationStatement'], draftMet: true },
     { id: 'consultation-summary', requirement: 'Summary of consultation on the proposed plan (34(1)(d))', links: ['page:consultationResponses'] },
-    { id: 'sds', requirement: 'Representations on general conformity with the spatial development strategy (34(1)(e))', links: ['page:sds'] },
+    { id: 'sds', requirement: 'Representations on general conformity with the spatial development strategy (34(1)(e))', links: ['page:sds'], draftMet: true },
     { id: 'statement-of-compliance', requirement: 'Statement of compliance (34(1)(f))', links: ['page:statementOfCompliance'] },
     { id: 'statement-of-soundness', requirement: 'Statement of soundness (34(1)(g))', links: ['document:Statement of soundness'] },
     { id: 'environmental-report', requirement: 'Environmental report (34(1)(h) and (i))', links: ['page:environmentalReport'] }
   ],
   'Regulation 32(k)': [
-    { id: 'map', requirement: 'Map of proposed local plan policies', links: ['page:policyMap'] },
+    { id: 'map', requirement: 'Map of proposed local plan policies', links: ['page:policyMap'], draftMet: true },
     { id: 'layers', requirement: 'Policies that apply to part of the area', links: ['page:policyLayers'] }
   ],
   'Regulation 32(l)': [
@@ -501,6 +501,20 @@ function getLinkRows (ref) {
   return LINK_ROWS[ref] || []
 }
 
+// The status of one part of a requirement, in the evidence table: Not yet met, In progress or Met.
+// Derived, never stored: a part with no evidence linked is Not yet met; otherwise it follows the
+// requirement (Met when the requirement is Fully met, In progress when it isn't), except that in
+// a partly met draft the parts already done (`draftMet` in LINK_ROWS) are Met.
+const ROW_STATUS_COLOURS = { 'Not yet met': 'grey', 'In progress': 'light-blue', Met: 'green' }
+
+function getRowStatus (ref, row, variant, linkCount) {
+  if (!linkCount) return 'Not yet met'
+  const status = getStatus(ref, variant)
+  if (status === 'Fully met') return 'Met'
+  if (status === 'Partially met' && row.draftMet) return 'Met'
+  return 'In progress'
+}
+
 // The seed for session data: { <requirement ref>: { <row id>: [link keys] } }.
 function startingLinks () {
   const state = {}
@@ -539,6 +553,8 @@ module.exports = {
   getRequirements,
   getRequirement,
   getStatus,
+  getRowStatus,
+  ROW_STATUS_COLOURS,
   getHistory,
   getPlannedActivity,
   getPlanTimeline,

@@ -8,7 +8,8 @@
   description, then either a Start button or a progress bar and a View link.
     task: { title, description, status, href, progressPercent?, assignees?, startAction?,
             blockedReason?, linkText?, button? }
-    A not-started task (or any with `button: true`) shows a button; anything else a View link.
+    A not-started task (or any with `button: true`) shows a button; a locked one ("Cannot start")
+    only its blockedReason; anything else a View link.
     params.headingLevel: 2 (default) or 3
 #}
 
@@ -64,9 +65,12 @@
             <span class="dlp-pm-progress__bar" style="width: {{ task.progressPercent }}%"></span>
           </div>
         {% endif %}
+        {# A locked task ("Cannot start") has nothing to open yet: its blockedReason says why. #}
+        {% if task.status != "Cannot start" %}
         <p class="govuk-body govuk-!-margin-bottom-0">
           <a class="govuk-link" href="{{ task.href }}">{{ task.linkText or "View" }}<span class="govuk-visually-hidden"> {{ task.title }}</span></a>
         </p>
+        {% endif %}
       {% endif %}
     </div>
 
