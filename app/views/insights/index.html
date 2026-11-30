@@ -25,21 +25,12 @@
                 <a class="govuk-link" href="{{ prototype.href }}">{{ prototype.name }}</a>
               </h3>
               <p class="govuk-body-s dlp-insights-list__meta">{{ prototype.id }} &middot; {{ prototype.serviceUser }}</p>
-              {% if prototype.insightCount %}
-                <p class="govuk-body govuk-!-margin-bottom-1">
-                  {{ prototype.insightCount }} {{ "insight" if prototype.insightCount == 1 else "insights" }}:
-                  {% set parts = [] %}
-                  {% for item in prototype.typeCounts %}
-                    {% if item.count %}{% set parts = (parts.push(item.value + " " + item.count), parts) %}{% endif %}
-                  {% endfor %}
-                  {{ parts | join(", ") }}
-                </p>
-              {% else %}
+              {% if not prototype.insightCount %}
                 <p class="govuk-body govuk-!-margin-bottom-1"><strong class="govuk-tag govuk-tag--grey">No insights yet</strong></p>
               {% endif %}
-              <p class="govuk-body-s govuk-!-margin-bottom-0 dlp-insights-list__meta">
-                {% if prototype.latestMiroDate %}Latest Miro frame: {{ prototype.latestMiroDate }}{% else %}No Miro frames{% endif %}
-              </p>
+              {% if prototype.latestMiroDate %}
+                <p class="govuk-body-s govuk-!-margin-bottom-0 dlp-insights-list__meta">Latest Miro frame: {{ prototype.latestMiroDate }}</p>
+              {% endif %}
             </li>
           {% endfor %}
         </ul>
