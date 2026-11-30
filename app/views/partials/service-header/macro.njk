@@ -13,7 +13,8 @@
   calling template's context, only its own explicit parameters.
 
   params.activeSection: 'intro' (home and plan start: no nav) | 'home' (plan maker home) | a
-  section id from site-map.js. Set by routes.js middleware from the URL.
+  section id from site-map.js | 'insights' (the Insights section, last in the nav). Set by
+  routes.js middleware from the URL.
   params.sections: site-map.js SECTIONS.
   params.organisationName, params.serviceName: string (required) — see app/config.json
 #}
@@ -25,7 +26,7 @@
     <div class="app-service-header__service">
       <p class="app-service-header__service-name">{{ params.serviceName }}</p>
       {% if params.activeSection != "intro" %}
-      <nav class="app-service-header__nav" aria-label="Plan sections">
+      <nav class="app-service-header__nav" aria-label="Main">
         <ul class="app-service-header__nav-list">
           <li class="app-service-header__nav-item">
             <a class="app-service-header__nav-link {%- if params.activeSection == 'home' %} app-service-header__nav-link--active{% endif %}"
@@ -37,6 +38,11 @@
                href="{{ section.href }}" {%- if params.activeSection == section.id %} aria-current="true"{% endif %}>{{ section.title }}</a>
           </li>
           {% endfor %}
+          {# Not a plan section: the team's research notes about the prototypes (/insights). #}
+          <li class="app-service-header__nav-item">
+            <a class="app-service-header__nav-link {%- if params.activeSection == 'insights' %} app-service-header__nav-link--active{% endif %}"
+               href="/insights" {%- if params.activeSection == 'insights' %} aria-current="true"{% endif %}>Insights</a>
+          </li>
         </ul>
       </nav>
       {% endif %}

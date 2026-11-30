@@ -86,8 +86,9 @@ router.use((req, res, next) => {
 // fallback (see node_modules/govuk-prototype-kit/server.js), so this middleware runs for every
 // request. It sets which section of the header nav is current (partials/service-header), from
 // the URL: 'intro' (the home and plan start pages, with no nav), 'home' (the plan maker home and
-// its dashboard features) or a section id. Prototypes seen by people outside the council (under
-// /plan/view, and the consultant's and inspector's screens) override the header block themselves.
+// its dashboard features), 'insights' (the Insights section) or a section id. Prototypes seen by
+// people outside the council (under /plan/view, and the consultant's and inspector's screens)
+// override the header block themselves.
 router.use((req, res, next) => {
   res.locals.organisationName = appConfig.organisationName
   res.locals.siteSections = SITE.SECTIONS
@@ -96,6 +97,8 @@ router.use((req, res, next) => {
   res.locals.planTypeName = planType ? planType.text : SITE.PLAN_TYPES[0].text
   if (req.path === '/' || req.path === '/start') {
     res.locals.activeSection = 'intro'
+  } else if (startsWithPrefix(req.path, '/insights')) {
+    res.locals.activeSection = 'insights'
   } else if (startsWithPrefix(req.path, '/plan')) {
     const section = SITE.SECTIONS.find(candidate => startsWithPrefix(req.path, candidate.href))
     res.locals.activeSection = section ? section.id : 'home'
