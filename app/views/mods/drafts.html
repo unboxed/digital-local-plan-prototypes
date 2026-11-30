@@ -1,9 +1,9 @@
 {% extends "mods/partials/layout.html" %}
 
-{% set pageName = "Draft modifications" %}
+{% set pageName = "Track modifications progress" %}
 
 {% block main %}
-<h1 class="govuk-heading-l">Draft modifications</h1>
+<h1 class="govuk-heading-l">Track modifications progress</h1>
 
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-two-thirds">
@@ -15,6 +15,18 @@
     {{ govukButton({ text: "Add a modification", href: "/plan/make/mods/drafts/new", classes: "govuk-button--secondary" }) }}
   </div>
 </div>
+
+<h2 class="govuk-heading-m">Progress</h2>
+<ul class="govuk-list dlp-sds-counts">
+  {% for item in counts %}
+    <li class="dlp-sds-counts__item">
+      <a class="govuk-link govuk-link--no-visited-state dlp-sds-counts__link" href="/plan/make/mods/schedule?modStatus={{ item.status | urlencode }}&amp;modType=&amp;modPolicy=&amp;modAssignee=">
+        <span class="dlp-sds-counts__number">{{ item.count }}</span>
+        <span class="dlp-sds-counts__label">{{ item.status }}</span>
+      </a>
+    </li>
+  {% endfor %}
+</ul>
 
 {% if waiting | length %}
   <h2 class="govuk-heading-m">Suggested changes to draft</h2>
@@ -71,7 +83,9 @@
       {% for entry in drafts %}
         <tr class="govuk-table__row">
           <td class="govuk-table__cell">{{ modTypeTag(entry.type, entry.ref) }}</td>
-          <td class="govuk-table__cell"><a class="govuk-link" href="{{ entry.href }}">{{ entry.part.name }}</a><span class="govuk-body-s dlp-miq-muted govuk-!-display-block">{{ entry.part.policyTitle }}</span></td>
+          <td class="govuk-table__cell"><a class="govuk-link" href="{{ entry.href }}">{{ entry.part.name }}</a><span class="govuk-body-s dlp-miq-muted govuk-!-display-block">{{ entry.part.policyTitle }}</span>
+            {# Not built: the link goes nowhere. #}
+            <a class="govuk-link govuk-body-s" href="#">Edit map layer<span class="govuk-visually-hidden">: {{ entry.part.name }}</span></a></td>
           <td class="govuk-table__cell govuk-body-s">{{ entry.assignee }}</td>
           <td class="govuk-table__cell govuk-body-s">{{ entry.mod.updatedAt }}<span class="govuk-!-display-block dlp-miq-muted">{{ entry.mod.updatedBy }}</span></td>
           <td class="govuk-table__cell govuk-body-s">{% if entry.openComments %}{{ entry.openComments }} open{% else %}<span class="dlp-miq-muted">None open</span>{% endif %}</td>

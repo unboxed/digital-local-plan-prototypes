@@ -73,6 +73,63 @@ const KINDS = [
 // The policies with full wording, which are the ones that can be modified (POLICY_TEXT).
 const POLICY_REFS = ['S3', 'HS1', 'HS2', 'HS3', 'HS4', 'HS5', 'HS6', 'HS7', 'HS8']
 
+// The plan chapter each of those policies is in, for the Chapter column of the exported table of
+// modifications. All of them are in the City Plan 2040's housing chapter.
+const POLICY_CHAPTERS = Object.fromEntries(POLICY_REFS.map(ref => [ref, 'Chapter 4 Housing']))
+
+// Example changes to the Policies Map. They are modifications like any other, numbered MM or AM
+// in plan order (each comes after its policy's wording) in the schedule and the exported table,
+// but static: they can't be drafted, and they aren't in the published versions. The layer
+// names are the City Plan 2040 GIS layers in gis-layers.js; the changes themselves are invented.
+//
+// `existing` and `proposed` are the shapes drawn on the two map extracts beside each change,
+// as polygons in [longitude, latitude]. They are rough outlines drawn for the prototype near the
+// real places, not real policy boundaries. A shape's `style` is `existing` (the layer as
+// submitted), `proposed` (as changed) or `previous` (the submitted boundary, dashed, for
+// comparison); `label` is shown on the map. An empty `existing` means the layer wasn't shown.
+const MAP_CHANGES = [
+  {
+    id: 'pm1',
+    type: 'MM', status: 'agreed', assignee: 'priya-shah', updatedAt: '24 February 2027', updatedBy: 'Helen Marsh',
+    policy: 'HS1',
+    layer: 'Identified Residential Areas',
+    change: 'Extend the Golden Lane identified residential area to include the former Bernard Morgan House site on Golden Lane, now in residential use.',
+    reason: 'Consequential on the change to Policy HS1 (1): shows housing completed since the plan was submitted.',
+    existing: [{ style: 'existing', polygon: [[-0.0968, 51.5222], [-0.0936, 51.5222], [-0.0936, 51.5248], [-0.0968, 51.5248]] }],
+    proposed: [{ style: 'previous', polygon: [[-0.0968, 51.5222], [-0.0936, 51.5222], [-0.0936, 51.5248], [-0.0968, 51.5248]] }, { style: 'proposed', polygon: [[-0.0968, 51.5222], [-0.0952, 51.5222], [-0.0952, 51.5211], [-0.0936, 51.5211], [-0.0936, 51.5248], [-0.0968, 51.5248]] }]
+  },
+  {
+    id: 'pm2',
+    type: 'AM', status: 'draft', assignee: 'priya-shah', updatedAt: '16 April 2027', updatedBy: OFFICER,
+    policy: 'HS1',
+    layer: 'Identified Residential Areas',
+    change: 'Redraw the eastern edge of the Mansell Street identified residential area to follow the borough boundary with Tower Hamlets.',
+    reason: 'Correction: the submitted boundary crossed into the neighbouring borough.',
+    existing: [{ style: 'existing', polygon: [[-0.0735, 51.5115], [-0.07, 51.5115], [-0.07, 51.514], [-0.0735, 51.514]] }],
+    proposed: [{ style: 'previous', polygon: [[-0.0735, 51.5115], [-0.07, 51.5115], [-0.07, 51.514], [-0.0735, 51.514]] }, { style: 'proposed', polygon: [[-0.0735, 51.5115], [-0.0713, 51.5115], [-0.0716, 51.514], [-0.0735, 51.514]] }]
+  },
+  {
+    id: 'pm3',
+    type: 'AM', status: 'review', assignee: 'priya-shah', updatedAt: '18 April 2027', updatedBy: OFFICER,
+    policy: 'HS3',
+    layer: 'Barbican and Golden Lane Neighbourhood Area',
+    change: 'Add the Barbican and Golden Lane Neighbourhood Area to the Policies Map, for information.',
+    reason: 'For clarity: shows where the neighbourhood area overlaps the residential areas whose environment Policy HS3 protects.',
+    existing: [],
+    proposed: [{ style: 'proposed', polygon: [[-0.0985, 51.5165], [-0.0905, 51.5165], [-0.0905, 51.5245], [-0.0985, 51.5245]] }]
+  },
+  {
+    id: 'pm4',
+    type: 'MM', status: 'agreed', assignee: 'priya-shah', updatedAt: '24 February 2027', updatedBy: 'Helen Marsh',
+    policy: 'S3',
+    layer: 'Key Areas of Change',
+    change: 'Annotate the Aldgate, Tower and Portsoken Key Area of Change as a location for new housing.',
+    reason: 'Consequential on the change to Policy S3 (1): the housing trajectory now relies on sites in this area.',
+    existing: [{ style: 'existing', polygon: [[-0.0805, 51.5105], [-0.073, 51.5105], [-0.073, 51.5155], [-0.0805, 51.5155]] }],
+    proposed: [{ style: 'proposed', polygon: [[-0.0805, 51.5105], [-0.073, 51.5105], [-0.073, 51.5155], [-0.0805, 51.5155]], label: 'New housing' }]
+  }
+]
+
 // The suggested changes the team captured during the hearings, and since. `target` is a part key
 // (see modParts in routes.js): "S3.1" is clause 1, "S3.2a" clause 2(a), "S3.intro" the
 // introduction, "S3.exp" the supporting text. Every suggestion has one. `by` is
@@ -401,6 +458,8 @@ module.exports = {
   SUGGESTERS,
   KINDS,
   POLICY_REFS,
+  POLICY_CHAPTERS,
+  MAP_CHANGES,
   SUGGESTIONS,
   RESPONSES,
   CONSULTATION,

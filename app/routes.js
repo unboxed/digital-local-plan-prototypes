@@ -9614,21 +9614,58 @@ function modRefText (type, number) {
   return type === 'TYPO' ? 'Typo ' + number : type + number
 }
 
+// A Policies Map change (MODD.MAP_CHANGES) as a schedule entry. It has no part and no wording,
+// so `part`, `mod` and `href` are null and `map` holds the change; `policyRef` is its policy,
+// for the schedule's policy filter.
+function modMapEntry (change, ref) {
+  const assignee = MODD.teamMember(change.assignee)
+  const policy = miqFindPolicy(change.policy)
+  return {
+    ref,
+    type: change.type,
+    typeName: MOD_TYPE_NAMES[change.type],
+    part: null,
+    map: change,
+    policyRef: change.policy,
+    policyTitle: policy ? policy.title : change.policy,
+    mod: null,
+    suggestion: null,
+    status: MOD_STATUS_TEXT[change.status],
+    segments: [],
+    changed: true,
+    reason: change.reason,
+    assignee: assignee ? assignee.name : '',
+    assigneeId: change.assignee || '',
+    openComments: 0,
+    href: null
+  }
+}
+
 // The schedule: every modification, plus each suggested change about a part that hasn't been
 // drafted yet (so the team can see what's missing), in plan order, numbered MM1…, AM1… and
 // Typo 1… in that order. Numbers are never stored, so adding a modification to an earlier policy
 // renumbers the ones after it, as a real schedule is renumbered.
 function modsSchedule (state) {
+  const order = entry => entry.order !== undefined ? entry.order : (modPart(entry.target) || { order: 999 }).order
   const entries = state.modifications.map(item => ({ mod: item, suggestion: modSuggestionsFor(state, item.target)[0] || null, target: item.target, type: item.type }))
   ;(state.suggestions || []).forEach(suggestion => {
     if (!suggestion.target || !modPart(suggestion.target)) return
     if (entries.some(entry => entry.target === suggestion.target)) return
     entries.push({ mod: null, suggestion, target: suggestion.target, type: suggestion.kind })
   })
-  entries.sort((x, y) => (modPart(x.target) || { order: 999 }).order - (modPart(y.target) || { order: 999 }).order)
+  // The Policies Map changes, in the working copy only (a version has no suggestions): each
+  // comes straight after its policy's last part.
+  if (state.suggestions) {
+    MODD.MAP_CHANGES.forEach((change, index) => {
+      const last = modParts().filter(part => part.ref === change.policy).pop()
+      entries.push({ map: change, type: change.type, order: (last ? last.order : 999) + 0.5 + index / 100 })
+    })
+  }
+  entries.sort((x, y) => order(x) - order(y))
   const counters = { MM: 0, AM: 0, TYPO: 0 }
   return entries.map(entry => {
     counters[entry.type] += 1
+    if (entry.map) return modMapEntry(entry.map, modRefText(entry.type, counters[entry.type]))
     const part = modPart(entry.target)
     const before = part ? part.text : ''
     const item = entry.mod
@@ -9659,7 +9696,7 @@ function buildModsSidebar (state, active) {
     {
       items: [
         step('suggestions', 'Capture suggested changes', MODS + '/suggestions'),
-        step('drafts', 'Draft modifications', MODS + '/drafts'),
+        step('drafts', 'Track modifications progress', MODS + '/drafts'),
         step('plan', 'View and publish changes', MODS + '/plan'),
         step('comments', 'View comments', MODS + '/comments'),
         step('schedule', 'Schedule of modifications', MODS + '/schedule')
@@ -9778,7 +9815,7 @@ router.post(MODS + '/suggestions/acting-as', (req, res) => {
 })
 
 // A new suggestion. It needs a description and the policy it relates to, so it can be drafted
-// straight from Draft modifications; the kind defaults to an additional modification.
+// straight from Track modifications progress; the kind defaults to an additional modification.
 router.post(MODS + '/suggestions', (req, res) => {
   const state = getMods(req)
   const text = miqText(req.body._text)
@@ -9817,13 +9854,14 @@ router.post(MODS + '/suggestions/:suggestionId/assign', (req, res) => {
   res.redirect(MODS + '/suggestions#suggestion-' + suggestion.id)
 })
 
-// 2. Draft modifications: the list, a new one, and the drafting workspace.
+// 2. Track modifications progress (was Draft modifications): the list, a new one, and the drafting workspace.
 // The list: suggested changes not drafted yet, each with a Start drafting button that goes
 // straight to its policy, then the drafts.
 router.get(MODS + '/drafts', (req, res) => {
   const state = getMods(req)
   const schedule = modsSchedule(state)
   renderMods(req, res, 'drafts', 'drafts', {
+    counts: MOD_STATUS_ORDER.map(status => ({ status, count: schedule.filter(entry => entry.status === status).length })),
     drafts: schedule.filter(entry => entry.mod),
     waiting: state.suggestions.map(suggestion => modSuggestionView(state, suggestion, schedule)).filter(suggestion => !suggestion.mod)
   })
@@ -10122,18 +10160,61 @@ router.get(MODS + '/schedule', (req, res) => {
   }
   const rows = schedule.filter(entry =>
     (!filters.type || entry.type === filters.type) &&
-    (!filters.policy || (entry.part && entry.part.ref === filters.policy)) &&
+    (!filters.policy || (entry.part ? entry.part.ref : entry.policyRef) === filters.policy) &&
     (!filters.status || entry.status === filters.status) &&
     (!filters.assignee || (filters.assignee === 'none' ? !entry.assigneeId : entry.assigneeId === filters.assignee)))
   renderMods(req, res, 'schedule', 'schedule', {
     rows,
     total: schedule.length,
     filters,
-    counts: MOD_STATUS_ORDER.map(status => ({ status, count: schedule.filter(entry => entry.status === status).length })),
     typeCounts: { MM: schedule.filter(entry => entry.type === 'MM').length, AM: schedule.filter(entry => entry.type === 'AM').length, TYPO: schedule.filter(entry => entry.type === 'TYPO').length },
     team: MODD.TEAM,
     policies: MODD.POLICY_REFS.map(ref => ({ ref, title: (miqFindPolicy(ref) || {}).title || ref })),
     statusOrder: MOD_STATUS_ORDER
+  })
+})
+
+// The schedule as a table of modifications to publish, laid out like an inspector's report
+// appendix (City of London's "Table of Main Modifications"): one table per kind, with chapter,
+// paragraph, number, reason and the amended text, deletions struck through and insertions
+// underlined. Policies Map changes are rows like the rest, with map extracts. A print-ready
+// page; the browser's print saves it as a PDF. Every entry is in it, whatever the schedule's
+// filters, so the numbers have no gaps.
+function modParagraphRef (part) {
+  if (!part) return ''
+  const match = part.key.slice(part.ref.length + 1).match(/^(\d+)([a-z]?)$/)
+  if (match) return part.ref + ' (' + match[1] + ')' + (match[2] ? ' (' + match[2] + ')' : '')
+  return part.key.endsWith('.exp') ? part.ref + ' supporting text' : part.ref
+}
+
+// The box around a map change's shapes, as [[south, west], [north, east]], so its Existing and
+// Proposed extracts show exactly the same area.
+function modMapExtent (shapes) {
+  const points = shapes.flatMap(shape => shape.polygon)
+  const lngs = points.map(point => point[0])
+  const lats = points.map(point => point[1])
+  return [[Math.min(...lats), Math.min(...lngs)], [Math.max(...lats), Math.max(...lngs)]]
+}
+
+router.get(MODS + '/schedule/export', (req, res) => {
+  const state = getMods(req)
+  const schedule = modsSchedule(state)
+  const tables = [
+    { type: 'MM', title: 'Main modifications', numberHeading: 'MM number', reasonHeading: 'Main modification reason' },
+    { type: 'AM', title: 'Additional modifications', numberHeading: 'AM number', reasonHeading: 'Reason' },
+    { type: 'TYPO', title: 'Minor changes', numberHeading: 'Reference', reasonHeading: 'Reason' }
+  ].map(table => Object.assign(table, {
+    rows: schedule.filter(entry => entry.type === table.type).map(entry => Object.assign({}, entry, {
+      chapter: MODD.POLICY_CHAPTERS[entry.part ? entry.part.ref : entry.policyRef] || '',
+      paragraph: entry.map ? 'Policies Map' : modParagraphRef(entry.part),
+      extent: entry.map ? modMapExtent(entry.map.existing.concat(entry.map.proposed)) : null
+    }))
+  })).filter(table => table.rows.length)
+  res.render('mods/schedule-export', {
+    tables,
+    hasMapChanges: schedule.some(entry => entry.map),
+    exportedOn: MODD.TODAY,
+    notAgreed: schedule.filter(entry => entry.status !== 'Agreed').length
   })
 })
 

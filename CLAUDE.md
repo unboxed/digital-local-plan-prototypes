@@ -987,7 +987,9 @@ under "Manage MODs and MIQs" and copies its structure: `mods/partials/layout.htm
      policy officer, the policy manager (Helen Marsh, `MANAGER_ID`), the planning director or the
      inspector. **Only the manager sees the Assign controls**, which assign to any officer but the
      manager; once drafted, assigning also reassigns the modification. Drafting isn't done here.
-  2. Draft modifications: "Suggested changes to draft" (the undrafted suggestions), each with a
+  2. Track modifications progress (`/drafts`; renamed from Draft modifications, though the drafting
+     workspace's back link still says "Draft modifications", by request): the progress tiles, then
+     "Suggested changes to draft" (the undrafted suggestions), each with a
      Start drafting button (`POST /drafts/start`) that makes the modification and goes straight to
      its policy. There is no screen for choosing a part while drafting a suggestion, by request:
      that is done when it's captured. Then the drafts, "Add a modification" (from scratch), and
@@ -1030,6 +1032,13 @@ under "Manage MODs and MIQs" and copies its structure: `mods/partials/layout.htm
   the ones after it. A minor change is labelled "Typo 1", never MM or AM, with a grey dotted
   style (`dlp-mod--typo`). Suggestions not drafted yet are in the schedule as Not started, so
   they are numbered too.
+- **Policies Map changes** (`MODD.MAP_CHANGES`) are static example modifications, each with a
+  type, status and layer, but no part or wording: they can't be drafted. `modsSchedule` adds them
+  (`modMapEntry`: `map` set, `part`, `mod` and `href` null) to the **working copy only**, each
+  straight after its policy's last part, so they take MM and AM numbers in the schedule and the
+  export but aren't in published versions (whose numbers can therefore differ). The export
+  (`/schedule/export`) shows each with Existing and Proposed map extracts (`initModMap`, Leaflet);
+  their shapes are rough outlines, not real boundaries.
 - **Tracked changes are a word-level comparison** (`modDiff`, a longest common subsequence over
   words).
   - It runs in routes.js for every page, and again in application.js (`modDiff` and
