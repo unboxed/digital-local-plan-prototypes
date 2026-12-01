@@ -30,6 +30,13 @@
     }) }}
 
     <h2 class="govuk-heading-m">View the prototype</h2>
+    {% if prototype.screenshot %}
+      {# Made by scripts/capture-prototype-screenshots.js, with people's names hidden. #}
+      <figure class="dlp-insights-frame govuk-!-margin-bottom-4">
+        <img class="dlp-insights-frame__image" src="{{ prototype.screenshot }}" loading="lazy"
+             alt="Screenshot of the first page of the {{ prototype.name }} prototype">
+      </figure>
+    {% endif %}
     {% if prototype.prototypeUrl %}
       {{ govukButton({ text: "View the prototype", href: prototype.prototypeUrl, isStartButton: true }) }}
     {% else %}

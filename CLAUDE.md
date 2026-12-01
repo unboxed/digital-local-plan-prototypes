@@ -1768,6 +1768,16 @@ header nav (`activeSection` `'insights'`).
   view is just its URL. Every list says so when it's empty (EXM-02 and EXM-03 have no insights).
 - Insight text is shown exactly as written (`white-space: pre-wrap` keeps its double spaces):
   don't correct, trim or summarise it.
+- **Prototype screenshots** (`app/assets/images/insights/prototypes/<slug>.jpg`) show above
+  each prototype's View the prototype button. They're made by
+  `scripts/capture-prototype-screenshots.js`: with `npm run dev` running, run
+  `node scripts/capture-prototype-screenshots.js` (or `--only=ev-01,pol-04`). It opens each
+  `prototypeUrl` in headless Chrome in a fresh session and saves the top of the page, with no
+  dependencies (Chrome's remote debugging protocol, Node's own `fetch` and `WebSocket`). **Before
+  each screenshot it replaces people's names with "[name]"**: any "Firstname Surname" whose first
+  name is in its `FIRST_NAMES`, and any name after a title ("Inspector A. Rahman"). The prototypes'
+  people are invented (one placeholder is a real public figure), but Insights shows no names at
+  all. Check new screenshots, and add to `FIRST_NAMES` if a name gets through.
 - **Miro screenshots** (`app/assets/images/insights/miro/<slug>-<frame date>.jpg`) show under
   their frame on a prototype's page; `getMiroFrames` finds them by file name. **They are redacted
   copies**: the boards show participants' names on sticky notes (the register's `[name]`s), so

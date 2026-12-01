@@ -46,6 +46,15 @@ const PROTOTYPE_ROUTES = {
 // can't be read. Never add an original export: the boards show participants' names.
 const MIRO_IMAGES_DIR = path.join(__dirname, '..', 'assets', 'images', 'insights', 'miro')
 
+// A screenshot of each prototype's first page, made by scripts/capture-prototype-screenshots.js
+// (which hides people's names), at app/assets/images/insights/prototypes/<slug>.jpg.
+const PROTOTYPE_IMAGES_DIR = path.join(__dirname, '..', 'assets', 'images', 'insights', 'prototypes')
+
+function prototypeImage (prototype) {
+  const file = prototype.slug + '.jpg'
+  return fs.existsSync(path.join(PROTOTYPE_IMAGES_DIR, file)) ? '/public/images/insights/prototypes/' + file : null
+}
+
 function miroImage (prototype, frame) {
   const file = prototype.slug + '-' + frame.date + '.jpg'
   return fs.existsSync(path.join(MIRO_IMAGES_DIR, file)) ? '/public/images/insights/miro/' + file : null
@@ -93,6 +102,7 @@ function prototypeView (prototype) {
     href: '/insights/' + prototype.slug,
     allHref: '/insights/' + prototype.slug + '/all',
     prototypeUrl: prototype.prototypeUrl || PROTOTYPE_ROUTES[prototype.id] || null,
+    screenshot: prototypeImage(prototype),
     valuePropositionAssumptions: prototype.valuePropositionAssumptions || [],
     summary: {
       note: summary.note || null,
