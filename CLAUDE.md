@@ -1768,6 +1768,14 @@ header nav (`activeSection` `'insights'`).
   view is just its URL. Every list says so when it's empty (EXM-02 and EXM-03 have no insights).
 - Insight text is shown exactly as written (`white-space: pre-wrap` keeps its double spaces):
   don't correct, trim or summarise it.
+- **Miro screenshots** (`app/assets/images/insights/miro/<slug>-<frame date>.jpg`) show under
+  their frame on a prototype's page; `getMiroFrames` finds them by file name. **They are redacted
+  copies**: the boards show participants' names on sticky notes (the register's `[name]`s), so
+  every name is blacked out, and they are saved 2400px wide so the smallest sticky text can't be
+  read. The original exports go in the git-ignored `Miro screenshots/` folder and must never be
+  committed. Redact any new screenshot the same way, and check it by eye as well as by OCR: OCR
+  missed names on the first pass. The invented people in prototype screens (Priya Shah and so on)
+  aren't real, but are unreadable at that size anyway.
 
 ## Keeping this file current
 

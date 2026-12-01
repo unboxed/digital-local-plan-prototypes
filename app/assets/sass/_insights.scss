@@ -47,3 +47,16 @@
 .dlp-insights-active__item {
   margin-bottom: govuk-spacing(1);
 }
+
+// A redacted screenshot of a Miro frame, under its link on a prototype's insights page.
+.dlp-insights-frame {
+  margin: govuk-spacing(2) 0 0;
+}
+
+.dlp-insights-frame__image {
+  border: 1px solid $dlp-border-grey;
+  display: block;
+  height: auto;
+  margin-bottom: govuk-spacing(1);
+  max-width: 100%;
+}

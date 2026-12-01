@@ -10,6 +10,8 @@
 // them with "[name]", and nothing here adds any.
 //
 
+const fs = require('fs')
+const path = require('path')
 const DATA = require('./insights-data.json')
 
 const META = DATA.meta
@@ -38,14 +40,28 @@ const PROTOTYPE_ROUTES = {
   'PUB-01': '/plan/view'
 }
 
-// The Miro frames for a prototype, newest first. For now they come from the register, but the
-// pages only ever read frames through this function, so it can later be swapped for the Miro
-// API (frame thumbnails, sticky notes pulled straight from the board) without touching the
-// templates. Keep it the one place that knows where frames come from.
+// Screenshots of Miro frames, where we have one: app/assets/images/insights/miro/<prototype
+// slug>-<frame date>.jpg, served by the kit at /public/images/insights/miro/. They are copies of
+// the board with every personal name blacked out, at a size where the smallest sticky-note text
+// can't be read. Never add an original export: the boards show participants' names.
+const MIRO_IMAGES_DIR = path.join(__dirname, '..', 'assets', 'images', 'insights', 'miro')
+
+function miroImage (prototype, frame) {
+  const file = prototype.slug + '-' + frame.date + '.jpg'
+  return fs.existsSync(path.join(MIRO_IMAGES_DIR, file)) ? '/public/images/insights/miro/' + file : null
+}
+
+// The Miro frames for a prototype, newest first, each with its screenshot (`image`) or null.
+// For now they come from the register, but the pages only ever read frames through this
+// function, so it can later be swapped for the Miro API (frame thumbnails, sticky notes pulled
+// straight from the board) without touching the templates. Keep it the one place that knows
+// where frames come from.
 function getMiroFrames (prototypeId) {
   const prototype = DATA.prototypes.find(item => item.id === prototypeId)
   const frames = (prototype && prototype.miroFrames) || []
-  return frames.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+  return frames
+    .map(frame => Object.assign({}, frame, { image: miroImage(prototype, frame) }))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',

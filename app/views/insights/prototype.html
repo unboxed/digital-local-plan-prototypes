@@ -79,6 +79,18 @@
           <li>
             <a class="govuk-link" href="{{ frame.url }}" target="_blank" rel="noreferrer noopener">{{ frame.name }} (opens in new tab)</a>
             {% if frame.dateText %}<span class="govuk-body-s govuk-!-display-block dlp-insights-list__meta">{{ frame.dateText }}</span>{% endif %}
+            {% if frame.image %}
+              {# A redacted copy of the board (see getMiroFrames in app/data/insights.js). #}
+              <figure class="dlp-insights-frame">
+                <img class="dlp-insights-frame__image" src="{{ frame.image }}" loading="lazy"
+                     alt="Screenshot of the Miro board from this session, with sticky notes and prototype screens">
+
+                <figcaption class="govuk-body-s dlp-insights-list__meta">
+                  Personal names are blacked out.
+                  <a class="govuk-link" href="{{ frame.image }}" target="_blank" rel="noreferrer noopener">View the screenshot full size (opens in new tab)</a>
+                </figcaption>
+              </figure>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>
