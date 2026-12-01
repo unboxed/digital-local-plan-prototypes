@@ -100,16 +100,10 @@ const DOCUMENTS = [
     title: 'View summary of changes from Gateway 2',
     name: 'Summary of changes from Gateway 2',
     description: 'How the plan has changed since the Gateway 2 progress check, and why, so the assessor can see what has moved on.',
-    intro: 'The Gateway 2 progress check was completed in October 2025. These are the main changes made to the plan since then, in plan order.',
-    columns: ['Part of the plan', 'What changed', 'Why'],
-    rows: [
-      ['Policy S3: Housing', 'Housing target confirmed at 1,706 homes over the plan period.', 'Updated Strategic Housing Market Assessment and Gateway 2 advice.'],
-      ['Policy HS1: Location of New Housing', 'Residential areas map updated to include two new sites.', 'Consultation responses and the updated housing land availability assessment.'],
-      ['Policy S12: Tall Buildings', 'Tall buildings areas and heights revised.', 'Gateway 2 observations on the evidence for tall building contours.'],
-      ['Policy DE1: Sustainable Design', 'Whole life carbon assessment required for all major development.', 'Climate change requirement (regulation 32(c)) and consultation responses.'],
-      ['Policy OS2: Urban Greening', 'Urban greening factor targets aligned with the local nature recovery strategy.', 'Local nature recovery strategy published in 2026.'],
-      ['Policies map', 'Flood risk areas and conservation area boundaries updated.', 'New Environment Agency data and a conservation area review.']
-    ]
+    intro: 'This compares the version of the plan consulted on after the Gateway 2 progress check with the version to be submitted for examination at Gateway 3. Removed text is shown on the earlier version and added text on the later one.',
+    // Shown as Publish plan versions' side-by-side comparison of these two seeded versions
+    // (PV.getSeedVersion, so a reset or a new publish there can't change it), not as a table.
+    compare: { earlier: 'consultation', later: 'examination' }
   }
 ]
 

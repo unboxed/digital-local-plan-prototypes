@@ -40,6 +40,41 @@
   {% endfor %}
 {% endmacro %}
 
+{# Two versions side by side: each column's heading (title, date, published or shared, exported by)
+   and its marked-up paragraphs from ppvDiff. Used by compare.html and Prepare for Gateway 3's
+   summary of changes from Gateway 2. #}
+{% macro versionComparison(earlier, later, diff) %}
+<p class="govuk-body dlp-ppv-key">
+  <span class="dlp-ppv-key__item dlp-ppv-key__item--removed">Removed</span>
+  <span class="dlp-ppv-key__item dlp-ppv-key__item--added">Added</span>
+  <span class="govuk-body-s dlp-ppv-muted">Unmarked text is unchanged</span>
+</p>
+<p class="govuk-body-s dlp-ppv-muted">
+  {% if diff.changes %}{{ diff.changes }} paragraph{% if diff.changes != 1 %}s{% endif %} marked across the two versions.{% else %}No differences between these versions.{% endif %}
+</p>
+
+<div class="dlp-ppv-compare">
+  {% for side in [{ label: "Earlier version", version: earlier, column: diff.left }, { label: "Later version", version: later, column: diff.right }] %}
+  <section class="dlp-ppv-compare__column" aria-label="{{ side.label }}: {{ side.version.title }}">
+    <div class="dlp-ppv-compare__head">
+      <p class="govuk-body govuk-!-font-weight-bold dlp-ppv-muted govuk-!-margin-bottom-2">{{ side.label }}</p>
+      <h2 class="govuk-heading-m govuk-!-margin-bottom-3">{{ side.version.title }}</h2>
+      <p class="govuk-body govuk-!-margin-bottom-2">{{ side.version.versionDate }}</p>
+      <p class="govuk-body-s dlp-ppv-muted govuk-!-margin-bottom-0">
+        {% if side.version.published %}Published {{ side.version.published }}{% elif side.version.sharedAt %}Shared internally {{ side.version.sharedAt }}{% else %}Not published{% endif %}<br>
+        Exported by {{ side.version.exportedBy }}
+      </p>
+    </div>
+    <div class="dlp-ppv-compare__bar">
+      <span>Document excerpts · Read-only</span>
+      <span>100%</span>
+    </div>
+    <div class="dlp-ppv-compare__body">{{ diffColumn(side.column) }}</div>
+  </section>
+  {% endfor %}
+</div>
+{% endmacro %}
+
 {# A layer published with a version, with the GIS layer library's map preview. #}
 {% macro layerRow(layer) %}
 <li class="dlp-ppv-layer">

@@ -37,7 +37,8 @@
 </dl>
 {% endif %}
 
-<div class="dlp-pm-measure">{% include "gateways/prepare/partials/summary.html" %}</div>
+{# Full width: the comparison needs two columns. #}
+<div class="govuk-!-margin-bottom-6">{% include "gateways/prepare/partials/summary.html" %}</div>
 
 {% if doc.canSend %}
 <a href="{{ doc.sendHref }}" role="button" draggable="false" class="govuk-button" data-module="govuk-button">Send for review</a>
