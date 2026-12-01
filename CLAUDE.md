@@ -1750,8 +1750,8 @@ header nav (`activeSection` `'insights'`).
 - **The data is `app/data/insights-data.json`**, the prototype insights register exported as
   JSON. It is **read-only source data**, regenerated from the register: don't edit it by hand,
   apart from each prototype's `prototypeUrl`. Never copy its contents into templates.
-- **It must never carry personal names.** The export replaces them with `[name]`; nothing in the
-  section may add any, including example or seed content.
+- **It must never carry real people's names.** The export replaces them with `[name]`; nothing in
+  the section may add any. The prototypes' dummy names (Danny Dyer and so on) are fine, by request.
 - **Everything is worked out in `app/data/insights.js`**: themes and types in `meta` order,
   counts, filter options and each insight's text (`linkifyText`: escaped, with http(s) addresses
   made links, so templates mark it `safe`). Counts are never hard-coded.
@@ -1773,19 +1773,18 @@ header nav (`activeSection` `'insights'`).
   `scripts/capture-prototype-screenshots.js`: with `npm run dev` running, run
   `node scripts/capture-prototype-screenshots.js` (or `--only=ev-01,pol-04`). It opens each
   `prototypeUrl` in headless Chrome in a fresh session and saves the top of the page, with no
-  dependencies (Chrome's remote debugging protocol, Node's own `fetch` and `WebSocket`). **Before
-  each screenshot it replaces people's names with "[name]"**: any "Firstname Surname" whose first
-  name is in its `FIRST_NAMES`, and any name after a title ("Inspector A. Rahman"). The prototypes'
-  people are invented (one placeholder is a real public figure), but Insights shows no names at
-  all. Check new screenshots, and add to `FIRST_NAMES` if a name gets through.
+  dependencies (Chrome's remote debugging protocol, Node's own `fetch` and `WebSocket`). The
+  pages are shown as they are, **including the prototypes' example people** (Danny Dyer, Priya
+  Shah and so on): they're dummy names, kept by request, unlike real people's names, which
+  Insights never shows.
 - **Miro screenshots** (`app/assets/images/insights/miro/<slug>-<frame date>.jpg`) show under
   their frame on a prototype's page; `getMiroFrames` finds them by file name. **They are redacted
   copies**: the boards show participants' names on sticky notes (the register's `[name]`s), so
   every name is blacked out, and they are saved 2400px wide so the smallest sticky text can't be
   read. The original exports go in the git-ignored `Miro screenshots/` folder and must never be
   committed. Redact any new screenshot the same way, and check it by eye as well as by OCR: OCR
-  missed names on the first pass. The invented people in prototype screens (Priya Shah and so on)
-  aren't real, but are unreadable at that size anyway.
+  missed names on the first pass. The dummy names in prototype screens on the boards (Danny Dyer,
+  Priya Shah and so on) stay, by request; only real people's names are blacked out.
 
 ## Keeping this file current
 

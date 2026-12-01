@@ -2,9 +2,9 @@
 // Screenshots of each prototype for the Insights section (/insights/:slug).
 //
 // Opens every prototype's route (its prototypeUrl, from app/data/insights.js) in headless
-// Google Chrome, in a fresh session, hides people's names (see FIRST_NAMES) and saves the top
-// of the page to app/assets/images/insights/prototypes/<slug>.jpg. Re-run it whenever the
-// prototypes change, and check the results: no personal names may appear in Insights.
+// Google Chrome, in a fresh session, and saves the top of the page to
+// app/assets/images/insights/prototypes/<slug>.jpg. Re-run it whenever the prototypes change.
+// The pages are shown as they are, including the prototypes' example people.
 //
 //   1. Start the prototype locally:  npm run dev
 //   2. In another terminal:          node scripts/capture-prototype-screenshots.js
@@ -37,41 +37,6 @@ const VIEWPORT = { width: 1280, height: 800 }
 const SETTLE_MS = 2500
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-
-// Insights must show no personal names, and the prototypes use invented people (and one real
-// public figure as a placeholder user). Before each screenshot, any "Firstname Surname" whose
-// first name is in this list is replaced on the page with "[name]", as the insights register
-// does. It covers every first name the prototype data uses, plus common ones; add to it if a
-// screenshot shows a name it misses (the script lists any it replaced). Names after a title
-// ("Inspector A. Rahman") are replaced whatever the first name.
-const FIRST_NAMES = `Aaron Abby Adam Adrian Aisha Alan Alex Alice Alison Amanda Amber Amy Andrew Angela Anna
-  Anne Anthony Ben Beth Bill Bob Brian Carl Caroline Catherine Charlie Charlotte Chloe Chris Claire
-  Clare Colin Craig Dan Daniel Danny Dave David Dean Debbie Diane Ed Edward Elena Ellie Emily Emma
-  Eric Fiona Frank Gary Garima George Grace Graham Hannah Harry Helen Ian Jack James Jane Jason Jen
-  Jenny Jess Jessica Jo Joe John Jomo Jon Jonathan Josh Julia Julie Karen Kate Katie Kevin Kim Laura
-  Lauren Leila Liam Lisa Liz Louise Lucy Luke Marcus Maria Mark Martin Mary Matt Matthew Michael
-  Michelle Mike Mohammed Natalie Neil Nick Nicola Nikki Oliver Olivia Owen Paul Pauline Peter Phil
-  Priya Rachel Rebecca Richard Rob Robert Ryan Sam Sarah Scott Shelly Simon Sophie Stephen Steve Sue
-  Susan Tom Tony Will William Zoe`.split(/\s+/)
-
-// Runs in the page: returns the names it replaced.
-function hideNamesInPage (firstNames) {
-  const pattern = new RegExp('\\b(' + firstNames.join('|') + ')( [A-Z]\\.)? [A-Z][a-z\'’-]+\\b', 'g')
-  // "Inspector A. Rahman", "Cllr J. Smith": a title, an initial and a surname. The title stays.
-  const titled = /\b(Inspector|Councillor|Cllr|Mr|Mrs|Ms|Miss|Dr|Professor|Prof)\.? ([A-Z]\. ?)+[A-Z][a-z'’-]+\b/g
-  const replaced = []
-  const swap = text => text
-    .replace(pattern, name => { replaced.push(name); return '[name]' })
-    .replace(titled, (name, title) => { replaced.push(name); return title + ' [name]' })
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-  while (walker.nextNode()) {
-    const node = walker.currentNode
-    const text = swap(node.nodeValue)
-    if (text !== node.nodeValue) node.nodeValue = text
-  }
-  document.querySelectorAll('input, textarea').forEach(field => { field.value = swap(field.value) })
-  return [...new Set(replaced)]
-}
 
 async function devtoolsTarget () {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -140,7 +105,6 @@ async function main () {
   try {
     client = await connect((await devtoolsTarget()).webSocketDebuggerUrl)
     await client.send('Page.enable')
-    await client.send('Runtime.enable')
     await client.send('Network.enable')
     await client.send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, deviceScaleFactor: 1, mobile: false })
 
@@ -151,16 +115,10 @@ async function main () {
       await client.send('Page.navigate', { url: BASE + prototype.prototypeUrl })
       await Promise.race([loaded, wait(15000)])
       await wait(SETTLE_MS)
-      const hidden = await client.send('Runtime.evaluate', {
-        expression: `(${hideNamesInPage.toString()})(${JSON.stringify(FIRST_NAMES)})`,
-        returnByValue: true
-      })
-      const names = (hidden.result && hidden.result.value) || []
       const { data } = await client.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })
       const file = path.join(OUT_DIR, prototype.slug + '.jpg')
       fs.writeFileSync(file, Buffer.from(data, 'base64'))
-      console.log(`${prototype.id.padEnd(7)} ${prototype.prototypeUrl} -> ${path.relative(process.cwd(), file)}` +
-        (names.length ? `  (names hidden: ${names.length})` : ''))
+      console.log(`${prototype.id.padEnd(7)} ${prototype.prototypeUrl} -> ${path.relative(process.cwd(), file)}`)
     }
   } finally {
     if (client) client.close()
