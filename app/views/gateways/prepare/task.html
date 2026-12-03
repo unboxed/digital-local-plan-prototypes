@@ -178,6 +178,10 @@
         <dd class="govuk-summary-list__value">{{ g3AddressLines(venue) }}</dd>
       </div>
       <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Information about the venue</dt>
+        <dd class="govuk-summary-list__value">{% if venue.link %}<a class="govuk-link dlp-g3-link" href="{{ venue.link }}" target="_blank" rel="noopener noreferrer">{{ venue.link }}<span class="govuk-visually-hidden"> (opens in a new tab)</span></a>{% else %}None given{% endif %}</dd>
+      </div>
+      <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Details for participants</dt>
         <dd class="govuk-summary-list__value">{{ venue.details or "None given" }}</dd>
       </div>
@@ -217,6 +221,15 @@
       </div>
 
       {{ g3AddressFields({ id: "venue", legend: "Venue address", values: v, errors: e }) }}
+
+      <div class="govuk-form-group{% if e.link %} govuk-form-group--error{% endif %}">
+        <h3 class="govuk-label-wrapper">
+          <label class="govuk-label govuk-label--m" for="venue-link">Link to information about the venue (optional)</label>
+        </h3>
+        <div class="govuk-hint" id="venue-link-hint">For example, the venue’s own web page about access and getting there.</div>
+        {% if e.link %}<p id="venue-link-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ e.link }}</p>{% endif %}
+        <input class="govuk-input{% if e.link %} govuk-input--error{% endif %}" id="venue-link" name="_link" type="url" spellcheck="false" autocomplete="url" value="{{ v.link }}" aria-describedby="venue-link-hint{% if e.link %} venue-link-error{% endif %}">
+      </div>
 
       <div class="govuk-form-group">
         <h3 class="govuk-label-wrapper">

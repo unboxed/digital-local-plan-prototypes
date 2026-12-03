@@ -1,9 +1,15 @@
 {#
   One of Review additional information's summaries (DOCUMENTS in app/data/gateway-3.js): its
-  introduction and table. Shown to the officer (document.html) and the reviewer (review.html).
-  Expects `doc`.
+  introduction, then either Publish plan versions' side-by-side comparison of two versions
+  (`doc.comparison`, the summary of changes from Gateway 2) or a table. Shown to the officer
+  (document.html) and the reviewer (review.html). Expects `doc`.
 #}
-<p class="govuk-body">{{ doc.intro }}</p>
+{% from "project-management/publish-plan-versions/partials/macros.html" import versionComparison %}
+<p class="govuk-body dlp-pm-measure govuk-!-margin-top-4">{{ doc.intro }}</p>
+{% if doc.comparison %}
+{{ versionComparison(doc.comparison.earlier, doc.comparison.later, doc.comparison.diff) }}
+<p class="govuk-body govuk-!-margin-top-4"><a class="govuk-link" href="{{ doc.comparison.href }}">Open this comparison in Publish plan versions</a></p>
+{% else %}
 <div class="dlp-soc-table-wrap">
   <table class="govuk-table">
     <caption class="govuk-table__caption govuk-table__caption--s govuk-visually-hidden">{{ doc.name }}</caption>
@@ -23,3 +29,4 @@
     </tbody>
   </table>
 </div>
+{% endif %}

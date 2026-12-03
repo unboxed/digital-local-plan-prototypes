@@ -98,6 +98,10 @@ npm run dev     # run the prototype locally with hot reload, at http://localhost
   element ids — a page can carry more than one tag picker, so nothing in
   `app/assets/javascripts/application.js` may assume a single instance. Guard every optional
   part, so a screen using only some of the markup can't throw and kill the page's JS.
+- **The kit is version 14, on Express 5** (Node 22 or later). Route paths use path-to-regexp 8:
+  a wildcard must be named (`'/plan/*rest'`, not `'/plan/*'`), an optional segment is written
+  `{/:name}` rather than `:name?`, and `(`, `)`, `?`, `+` and `*` aren't allowed bare in a path.
+  `req.query` is read-only, so filters are copied into session data, never assigned to it.
 - **The kit's session middleware auto-stores both `req.body` and `req.query`** into
   `req.session.data`, and skips fields whose name starts with `_`. Name transient control
   fields accordingly (e.g. `_returnTo`), and avoid reusing a field name that another screen
@@ -212,8 +216,11 @@ information, Appoint a programme officer, Preparation for hearings and View asse
   task In progress. The stage buttons on Gateway 3 process clear it; the locked report's
   "Prototype only" panel keeps it (`_keep`).
 - **Review additional information** has two summaries (`DOCUMENTS` in `gateway-3.js`, invented
-  content): View summary of representations in relation to requirements, and View summary of
-  changes from Gateway 2. Each is a card with its review status (Not sent, Awaiting review,
+  content): View summary of representations in relation to requirements (a table), and View
+  summary of changes from Gateway 2, which is Publish plan versions' side-by-side comparison of the
+  seeded `consultation` and `examination` versions (the document's `compare`, built by
+  `g3Comparison` with `PV.getSeedVersion` and `ppvDiff`; the shared `versionComparison` macro in
+  `publish-plan-versions/partials/macros.html`, also used by `compare.html`). Each is a card with its review status (Not sent, Awaiting review,
   Changes requested, Approved), a link to the summary (`.../additional-information/:g3Doc`,
   `document.html`, in the sidebar layout) and **Send for review** (`/send`: one of
   `PV.APPROVERS` and an optional message), shown while not sent or after changes are requested.
@@ -236,8 +243,10 @@ information, Appoint a programme officer, Preparation for hearings and View asse
   preparing, the task is Not started until someone is invited, then Completed. Gateway 3 complete
   seeds `SEED_PROGRAMME_OFFICER` (invented). It was asked for "on the approval-1 page", taken to
   mean this task; the publishing approval page is unchanged.
-- **Preparation for hearings** has the hearings venue: venue name, address and optional details
-  for participants (`POST .../prepare/hearings`), saved as `gateway3Venue` and shown with "Change
+- **Preparation for hearings** has the hearings venue: venue name, address, an optional link to
+  information about the venue (`_link`: must be an http(s) address with a dotted host, and
+  "www.…" is read as https://, by `g3ReadUrl` through a field's `url: true` in `g3ReadFields`)
+  and optional details for participants (`POST .../prepare/hearings`), saved as `gateway3Venue` and shown with "Change
   venue" (the form again, filled in, `?_change=venue`) and "Remove venue". While preparing, a venue
   makes the task In progress. Gateway 3 complete seeds `SEED_VENUE` (the Guildhall, invented
   details). The rest of hearings preparation is noted as not built.
@@ -257,7 +266,7 @@ removed. How it works, all at the top and bottom of `app/routes.js`:
 
 - `MOVED_URLS` redirects any old address (keeping the rest of the path and the query) to its new
   one, so old bookmarks and shared links still work. `/user-stories` goes to `/`.
-- `MOVED_VIEWS` maps each new URL prefix to its old view folder. A catch-all `router.get('/plan/*')`
+- `MOVED_VIEWS` maps each new URL prefix to its old view folder. A catch-all `router.get('/plan/*rest')`
   at the **end** of routes.js renders pages that have no route of their own (the kit's
   file-based routing would have rendered them from the URL before the move) from that folder.
   So a new plain page in, say, `views/evidence/foo.html` is at `/plan/sources/foo`.

@@ -3507,6 +3507,11 @@ function g3ReadFields (body, fields) {
   fields.forEach(field => {
     values[field.name] = String(body['_' + field.name] || '').trim()
     if (!values[field.name] && !field.optional) errors[field.name] = field.label
+    if (values[field.name] && field.url) {
+      const url = g3ReadUrl(values[field.name])
+      if (url) values[field.name] = url
+      else errors[field.name] = 'Enter a link in the correct format, like https://www.example.com'
+    }
   })
   if (values.postcode) {
     const postcode = values.postcode.toUpperCase().replace(/\s+/g, '')
@@ -3514,6 +3519,20 @@ function g3ReadFields (body, fields) {
     else errors.postcode = 'Enter a full UK postcode'
   }
   return { values, errors, errorList: fields.filter(field => errors[field.name]).map(field => ({ text: errors[field.name], href: '#' + field.id + '-' + field.name })) }
+}
+
+// A web address, or null if it isn't one. "www.example.com" is read as https://, and only http(s)
+// addresses with a dotted host are accepted, so "example" or "javascript:…" never become links.
+function g3ReadUrl (text) {
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text
+  try {
+    const url = new URL(candidate)
+    if (!['http:', 'https:'].includes(url.protocol)) return null
+    if (!/^[^.\s]+(\.[^.\s]+)+$/.test(url.hostname)) return null
+    return url.href
+  } catch (error) {
+    return null
+  }
 }
 
 const G3_OFFICER_FIELDS = [
@@ -3546,12 +3565,13 @@ router.post(G3P + '/programme-officer', (req, res) => {
 // --- Preparation for hearings: the venue ---
 //
 // The venue's name and address (GOV.UK's address pattern) and optional details for participants
-// (`_name`, the address fields, `_details`). Save venue stores it as `gateway3Venue`; while
+// (`_name`, the address fields, an optional link to information about the venue, `_link`, which must
+// be a web address, and `_details`). Save venue stores it as `gateway3Venue`; while
 // preparing, that makes the task In progress. Change (`_action` change) shows the form again,
 // filled in; Remove (`_action` remove) clears it. Gateway 3 complete seeds SEED_VENUE.
 const G3_VENUE_FIELDS = [
   { name: 'name', label: 'Enter the venue’s name' }
-].concat(G3_ADDRESS_FIELDS, [{ name: 'details', optional: true }]).map(field => Object.assign({ id: 'venue' }, field))
+].concat(G3_ADDRESS_FIELDS, [{ name: 'link', optional: true, url: true }, { name: 'details', optional: true }]).map(field => Object.assign({ id: 'venue' }, field))
 
 router.post(G3P + '/hearings', (req, res) => {
   if (req.body._action === 'change') return res.redirect(G3P + '/hearings?_change=venue#venue')
@@ -3610,8 +3630,21 @@ function g3Approver (id) {
   return PV.APPROVERS.find(approver => approver.id === id) || PV.APPROVERS[0]
 }
 
+// The summary of changes from Gateway 2 is Publish plan versions' comparison of two seeded versions.
+function g3Comparison (document) {
+  if (!document.compare) return null
+  const earlier = PV.getSeedVersion(document.compare.earlier)
+  const later = PV.getSeedVersion(document.compare.later)
+  if (!earlier || !later) return null
+  return {
+    earlier, later, diff: ppvDiff(earlier, later),
+    href: PPV + '/compare?_v=' + earlier.id + '&_v=' + later.id
+  }
+}
+
 function g3ReviewView (document, review) {
   return Object.assign({}, document, {
+    comparison: g3Comparison(document),
     review: review ? Object.assign({ approver: g3Approver(review.sentTo) }, review) : null,
     status: G3_REVIEW_STATUSES[review ? review.status : 'none'],
     href: G3AI + '/' + document.id,
@@ -10414,7 +10447,8 @@ router.get('/insights/:insightsSlug/all', (req, res) => {
 // A moved prototype's page with no route of its own (the kit would have rendered it from the
 // URL): render it from its old view folder. `x` is views/<folder>/x.html or views/<folder>/x/index.html.
 const VIEWS_DIR = path.join(__dirname, 'views')
-router.get('/plan/*', (req, res, next) => {
+// Express 5 needs a named wildcard (`*rest`); the handler reads req.path, not the param.
+router.get('/plan/*rest', (req, res, next) => {
   const move = MOVED_VIEWS.find(([prefix]) => startsWithPrefix(req.path, prefix))
   if (!move) return next()
   const rest = req.path.slice(move[0].length).replace(/\/$/, '')

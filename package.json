@@ -2,7 +2,7 @@
   "name": "digital-local-plan-prototypes",
   "private": true,
   "engines": {
-    "node": ">=20.0.0 <25.0.0"
+    "node": ">=22.0.0 <25.0.0"
   },
   "scripts": {
     "dev": "govuk-prototype-kit dev",
@@ -10,8 +10,8 @@
     "start": "govuk-prototype-kit start"
   },
   "dependencies": {
-    "@govuk-prototype-kit/common-templates": "3.0.0",
-    "govuk-frontend": "6.5.0",
-    "govuk-prototype-kit": "13.20.4"
+    "@govuk-prototype-kit/common-templates": "3.0.1",
+    "govuk-frontend": "6.6.0",
+    "govuk-prototype-kit": "14.0.5"
   }
 }
