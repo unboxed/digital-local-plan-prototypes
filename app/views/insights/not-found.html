@@ -1,0 +1,14 @@
+{% extends "layouts/main.html" %}
+{% set pageName = "Page not found" %}
+
+{# An /insights address with no prototype behind it (a mistyped or old slug). #}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <h1 class="govuk-heading-xl">Page not found</h1>
+    <p class="govuk-body">There are no insights at this address. The prototype may have a different ID.</p>
+    <p class="govuk-body"><a class="govuk-link" href="/insights">See insights for every prototype</a></p>
+  </div>
+</div>
+{% endblock %}

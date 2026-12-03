@@ -1,0 +1,43 @@
+{% extends "layouts/main.html" %}
+{% set pageName = "Insights" %}
+
+{#
+  Insights (/insights): every prototype in the insights register, under its theme, in the
+  register's order. Everything here is worked out from app/data/insights-data.json by
+  app/data/insights.js; nothing from the data is written into this template.
+#}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <h1 class="govuk-heading-xl">Insights</h1>
+    <p class="govuk-body-l">What we learned about each prototype from 1:1 testing, design drop-ins, the Convergathon, ODP camp and Show and Tell.</p>
+    <p class="govuk-body">Choose a prototype to see its summary, its Miro frames and every insight recorded about it. These are internal research notes for the team.</p>
+    <p class="govuk-body">{{ totals.total }} insights about {{ totals.prototypes }} prototypes.</p>
+
+    {% for theme in themes %}
+      <h2 class="govuk-heading-l govuk-!-margin-top-8">{{ theme.title }}</h2>
+      {% if theme.prototypes | length %}
+        <ul class="govuk-list dlp-insights-list">
+          {% for prototype in theme.prototypes %}
+            <li class="dlp-insights-list__item">
+              <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+                <a class="govuk-link" href="{{ prototype.href }}">{{ prototype.name }}</a>
+              </h3>
+              <p class="govuk-body-s dlp-insights-list__meta">{{ prototype.id }} &middot; {{ prototype.serviceUser }}</p>
+              {% if not prototype.insightCount %}
+                <p class="govuk-body govuk-!-margin-bottom-1"><strong class="govuk-tag govuk-tag--grey">No insights yet</strong></p>
+              {% endif %}
+              {% if prototype.latestMiroDate %}
+                <p class="govuk-body-s govuk-!-margin-bottom-0 dlp-insights-list__meta">Latest Miro frame: {{ prototype.latestMiroDate }}</p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="govuk-body">No prototypes in this theme yet.</p>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

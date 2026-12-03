@@ -86,8 +86,9 @@ router.use((req, res, next) => {
 // fallback (see node_modules/govuk-prototype-kit/server.js), so this middleware runs for every
 // request. It sets which section of the header nav is current (partials/service-header), from
 // the URL: 'intro' (the home and plan start pages, with no nav), 'home' (the plan maker home and
-// its dashboard features) or a section id. Prototypes seen by people outside the council (under
-// /plan/view, and the consultant's and inspector's screens) override the header block themselves.
+// its dashboard features), 'insights' (the Insights section) or a section id. Prototypes seen by
+// people outside the council (under /plan/view, and the consultant's and inspector's screens)
+// override the header block themselves.
 router.use((req, res, next) => {
   res.locals.organisationName = appConfig.organisationName
   res.locals.siteSections = SITE.SECTIONS
@@ -96,6 +97,8 @@ router.use((req, res, next) => {
   res.locals.planTypeName = planType ? planType.text : SITE.PLAN_TYPES[0].text
   if (req.path === '/' || req.path === '/start') {
     res.locals.activeSection = 'intro'
+  } else if (startsWithPrefix(req.path, '/insights')) {
+    res.locals.activeSection = 'insights'
   } else if (startsWithPrefix(req.path, '/plan')) {
     const section = SITE.SECTIONS.find(candidate => startsWithPrefix(req.path, candidate.href))
     res.locals.activeSection = section ? section.id : 'home'
@@ -10394,6 +10397,51 @@ router.get('/plan/:section/:slug', (req, res, next) => {
   if (!feature) return next()
   const section = SITE.getSection(req.params.section)
   res.render('plan/not-built', { feature, parent: { title: section.title, href: section.href } })
+})
+
+// --- Insights: what we learned about each prototype ---
+//
+// Internal research notes, from the prototype insights register (app/data/insights-data.json,
+// read through app/data/insights.js). Not part of the service being prototyped, so it sits
+// outside /plan, with its own item in the header nav.
+//
+//   /insights                 every prototype, grouped by theme
+//   /insights/:slug           one prototype: its link, summary and Miro frames
+//   /insights/:slug/all       its raw insights, filtered by ?_type, ?_source, ?_role, ?_screen
+//
+// The filter fields start with "_" so the kit doesn't save them into the session: a filtered
+// view is just its URL, which can be shared or reloaded.
+const INSIGHTS = require('./data/insights.js')
+
+router.get('/insights', (req, res) => {
+  res.render('insights/index', {
+    meta: INSIGHTS.META,
+    themes: INSIGHTS.getThemes(),
+    totals: INSIGHTS.getTotals()
+  })
+})
+
+function insightsNotFound (res) {
+  res.status(404).render('insights/not-found')
+}
+
+router.get('/insights/:insightsSlug', (req, res) => {
+  const prototype = INSIGHTS.getPrototype(req.params.insightsSlug)
+  if (!prototype) return insightsNotFound(res)
+  res.render('insights/prototype', { prototype })
+})
+
+router.get('/insights/:insightsSlug/all', (req, res) => {
+  const prototype = INSIGHTS.getPrototype(req.params.insightsSlug)
+  if (!prototype) return insightsNotFound(res)
+  const query = {}
+  INSIGHTS.FILTERS.forEach(filter => { query[filter.key] = req.query['_' + filter.key] })
+  res.render('insights/all', {
+    prototype,
+    meta: INSIGHTS.META,
+    result: INSIGHTS.getFilteredInsights(prototype.id, query),
+    linkifyText: INSIGHTS.linkifyText
+  })
 })
 
 // A moved prototype's page with no route of its own (the kit would have rendered it from the

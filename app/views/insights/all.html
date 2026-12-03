@@ -1,0 +1,113 @@
+{% extends "layouts/main.html" %}
+{% set pageName = "All insights: " + prototype.name + " – Insights" %}
+
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+
+{#
+  A prototype's raw insights (/insights/:slug/all), grouped by type in the register's order.
+  The filters are a GET form (?_type, ?_source, ?_role, ?_screen), so they work without
+  JavaScript and a filtered view is a link that can be shared or reloaded; with JavaScript,
+  data-dlp-autosubmit applies a filter as soon as it changes (the site's existing filter
+  pattern, .dlp-sds-filters). Each insight's text is shown exactly as written: linkifyText
+  escapes it and makes its http(s) addresses links, which is why it is marked safe.
+#}
+
+{# The current filters as a query string, less one of them: for "remove this filter" links. #}
+{% macro queryWithout(filters, skip) -%}
+  {%- set parts = [] -%}
+  {%- for filter in filters -%}
+    {%- if filter.selected and filter.key != skip -%}
+      {%- set parts = (parts.push("_" + filter.key + "=" + (filter.selected | urlencode)), parts) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{- ("?" + parts | join("&")) if parts | length else "?" -}}
+{%- endmacro %}
+
+{% block content %}
+{{ govukBackLink({ text: "Back to " + prototype.name, href: prototype.href }) }}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-full">
+    <span class="govuk-caption-l">{{ prototype.name }}</span>
+    <h1 class="govuk-heading-xl">All insights</h1>
+
+    {% if not result.total %}
+      <p class="govuk-body">No insights recorded yet.</p>
+    {% else %}
+      <form method="get" action="{{ prototype.allHref }}" class="dlp-sds-filters" novalidate>
+        <div class="dlp-sds-filters__fields" data-dlp-autosubmit>
+          {% for filter in result.filters %}
+            <div class="govuk-form-group dlp-sds-field">
+              <label class="govuk-label" for="filter-{{ filter.key }}">{{ filter.label }}</label>
+              <select class="govuk-select dlp-sds-select" id="filter-{{ filter.key }}" name="_{{ filter.key }}">
+                <option value="">{{ filter.all }}</option>
+                {% for option in filter.options %}
+                  <option value="{{ option.value }}" {%- if option.value == filter.selected %} selected{% endif %}>{{ option.value }} ({{ option.count }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="govuk-button-group">
+          <button type="submit" class="govuk-button govuk-button--secondary dlp-sds-filters__apply" data-module="govuk-button">Apply filters</button>
+          {% if result.active | length %}
+            <a class="govuk-link" href="{{ prototype.allHref }}">Clear filters</a>
+          {% endif %}
+        </div>
+      </form>
+
+      <div class="dlp-insights-results">
+        <p class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-2">
+          {% if result.active | length %}
+            Showing {{ result.resultCount }} of {{ result.total }} insights
+          {% else %}
+            Showing all {{ result.total }} insights
+          {% endif %}
+        </p>
+        {% if result.active | length %}
+          <p class="govuk-body govuk-!-margin-bottom-1">Filtered by:</p>
+          <ul class="govuk-list dlp-insights-active">
+            {% for filter in result.active %}
+              <li class="dlp-insights-active__item">
+                {{ filter.label }}: <strong>{{ filter.selected }}</strong>
+                <a class="govuk-link govuk-!-margin-left-1" href="{{ prototype.allHref }}{{ queryWithout(result.filters, filter.key) }}">Remove<span class="govuk-visually-hidden"> {{ filter.label | lower }} filter</span></a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      {% if not result.groups | length %}
+        <p class="govuk-body">No insights match these filters. <a class="govuk-link" href="{{ prototype.allHref }}">Clear filters</a> to see them all.</p>
+      {% endif %}
+
+      {% for group in result.groups %}
+        <h2 class="govuk-heading-l govuk-!-margin-top-8">{{ group.type }} ({{ group.insights | length }})</h2>
+        <ul class="govuk-list dlp-insight-list">
+          {% for insight in group.insights %}
+            <li class="dlp-insight" id="{{ insight.id | lower }}">
+              <p class="govuk-body dlp-insight__text">{{ linkifyText(insight.text) | safe }}</p>
+              <ul class="govuk-list dlp-insight__tags" aria-label="About this insight">
+                <li><strong class="govuk-tag govuk-tag--grey">{{ insight.source }}</strong></li>
+                {% if insight.participantRole %}<li><strong class="govuk-tag govuk-tag--blue">{{ insight.participantRole }}</strong></li>{% endif %}
+                {% if insight.screen %}<li><strong class="govuk-tag govuk-tag--light-blue">Screen: {{ insight.screen }}</strong></li>{% endif %}
+              </ul>
+              {% if insight.miroUrl %}
+                <p class="govuk-body-s govuk-!-margin-bottom-1">
+                  <a class="govuk-link" href="{{ insight.miroUrl }}" target="_blank" rel="noreferrer noopener">View on Miro (opens in new tab)<span class="govuk-visually-hidden">: insight {{ insight.id }}</span></a>
+                </p>
+              {% endif %}
+              {% if insight.dataNote %}
+                <p class="govuk-body-s dlp-insight__note">{{ insight.dataNote }}</p>
+              {% endif %}
+              <p class="govuk-body-s govuk-!-margin-bottom-0 dlp-insight__id">{{ insight.id }}</p>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+    {% endif %}
+
+    <p class="govuk-body govuk-!-margin-top-6"><a class="govuk-link" href="{{ prototype.href }}">Back to {{ prototype.name }}</a></p>
+  </div>
+</div>
+{% endblock %}

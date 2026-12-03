@@ -1,0 +1,118 @@
+{% extends "layouts/main.html" %}
+{% set pageName = prototype.name + " – Insights" %}
+
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+
+{#
+  One prototype's insights (/insights/:slug): its details, a link to the prototype, its value
+  proposition assumptions, the summary, its Miro frames (read through getMiroFrames, see
+  app/data/insights.js) and a link to the raw insights. Every list can be empty, and says so.
+#}
+
+{% block content %}
+{{ govukBackLink({ text: "Back to all insights", href: "/insights" }) }}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <span class="govuk-caption-l">Insights</span>
+    <h1 class="govuk-heading-xl">{{ prototype.name }}</h1>
+
+    {{ govukSummaryList({
+      rows: [
+        { key: { text: "ID" }, value: { text: prototype.id } },
+        { key: { text: "Theme" }, value: { text: prototype.theme } },
+        { key: { text: "Service user" }, value: { text: prototype.serviceUser or "Not recorded" } },
+        { key: { text: "Scenario" }, value: { text: prototype.scenario or "Not recorded" } }
+      ]
+    }) }}
+
+    <h2 class="govuk-heading-m">View the prototype</h2>
+    {% if prototype.screenshot %}
+      {# Made by scripts/capture-prototype-screenshots.js, with people's names hidden. #}
+      <figure class="dlp-insights-frame govuk-!-margin-bottom-4">
+        <img class="dlp-insights-frame__image" src="{{ prototype.screenshot }}" loading="lazy"
+             alt="Screenshot of the first page of the {{ prototype.name }} prototype">
+      </figure>
+    {% endif %}
+    {% if prototype.prototypeUrl %}
+      {{ govukButton({ text: "View the prototype", href: prototype.prototypeUrl, isStartButton: true }) }}
+    {% else %}
+      {{ govukInsetText({ text: "Prototype link not set." }) }}
+    {% endif %}
+
+    {% if prototype.valuePropositionAssumptions | length %}
+      <h2 class="govuk-heading-m">Value proposition {{ "assumption" if prototype.valuePropositionAssumptions | length == 1 else "assumptions" }}</h2>
+      <ul class="govuk-list govuk-list--bullet govuk-list--spaced">
+        {% for assumption in prototype.valuePropositionAssumptions %}
+          <li>{{ assumption }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <h2 class="govuk-heading-l govuk-!-margin-top-8">Summary insights</h2>
+    {% if prototype.summary.note %}
+      {{ govukInsetText({ text: prototype.summary.note }) }}
+    {% endif %}
+
+    <h3 class="govuk-heading-m">Working well</h3>
+    {% if prototype.summary.workingWell | length %}
+      <ul class="govuk-list govuk-list--bullet govuk-list--spaced">
+        {% for point in prototype.summary.workingWell %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="govuk-body">Nothing recorded yet.</p>
+    {% endif %}
+
+    <h3 class="govuk-heading-m">To improve</h3>
+    {% if prototype.summary.toImprove | length %}
+      <ul class="govuk-list govuk-list--bullet govuk-list--spaced">
+        {% for point in prototype.summary.toImprove %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="govuk-body">Nothing recorded yet.</p>
+    {% endif %}
+
+    {% if prototype.summary.status %}
+      <p class="govuk-hint">{{ prototype.summary.status }}</p>
+    {% endif %}
+
+    <h2 class="govuk-heading-l govuk-!-margin-top-8">Miro frames</h2>
+    {% if prototype.miroFrames | length %}
+      <ul class="govuk-list govuk-list--spaced">
+        {% for frame in prototype.miroFrames %}
+          <li>
+            <a class="govuk-link" href="{{ frame.url }}" target="_blank" rel="noreferrer noopener">{{ frame.name }} (opens in new tab)</a>
+            {% if frame.dateText %}<span class="govuk-body-s govuk-!-display-block dlp-insights-list__meta">{{ frame.dateText }}</span>{% endif %}
+            {% if frame.image %}
+              {# A redacted copy of the board (see getMiroFrames in app/data/insights.js). #}
+              <figure class="dlp-insights-frame">
+                <img class="dlp-insights-frame__image" src="{{ frame.image }}" loading="lazy"
+                     alt="Screenshot of the Miro board from this session, with sticky notes and prototype screens">
+
+                <figcaption class="govuk-body-s dlp-insights-list__meta">
+                  Personal names are blacked out.
+                  <a class="govuk-link" href="{{ frame.image }}" target="_blank" rel="noreferrer noopener">View the screenshot full size (opens in new tab)</a>
+                </figcaption>
+              </figure>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="govuk-body">No Miro frames recorded yet.</p>
+    {% endif %}
+
+    <h2 class="govuk-heading-l govuk-!-margin-top-8">Raw insights</h2>
+    {% if prototype.insightCount %}
+      <p class="govuk-body">
+        <a class="govuk-link" href="{{ prototype.allHref }}">View all {{ prototype.insightCount }} {{ "insight" if prototype.insightCount == 1 else "insights" }}<span class="govuk-visually-hidden"> about {{ prototype.name }}</span></a>
+      </p>
+    {% else %}
+      <p class="govuk-body">No insights recorded yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

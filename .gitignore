@@ -13,3 +13,7 @@ migrate.log
 # Local Figma exports - not committed
 design-refs/
 Figma screenshots/
+
+# Original Miro board exports - not committed: they show participants' names. Only the
+# redacted copies in app/assets/images/insights/miro are.
+Miro screenshots/

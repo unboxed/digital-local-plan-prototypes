@@ -1,0 +1,62 @@
+// Insights (app/views/insights): the team's research notes about each prototype. Mostly GOV.UK
+// Frontend components; these rules only space the lists out and mute the metadata.
+
+.dlp-insights-list__item,
+.dlp-insight {
+  border-bottom: 1px solid $dlp-border-grey;
+  margin-bottom: govuk-spacing(4);
+  padding-bottom: govuk-spacing(4);
+}
+
+.dlp-insights-list__meta,
+.dlp-insight__note,
+.dlp-insight__id {
+  color: $dlp-muted-text;
+}
+
+.dlp-insights-list__meta {
+  margin-bottom: govuk-spacing(2);
+}
+
+// Insight text is shown exactly as written, including the odd double space.
+.dlp-insight__text {
+  margin-bottom: govuk-spacing(2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.dlp-insight__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(1) govuk-spacing(2);
+  margin-bottom: govuk-spacing(2);
+
+  > li {
+    margin-bottom: 0;
+  }
+}
+
+.dlp-insight__note {
+  margin-bottom: govuk-spacing(1);
+}
+
+.dlp-insights-results {
+  margin-bottom: govuk-spacing(4);
+}
+
+.dlp-insights-active__item {
+  margin-bottom: govuk-spacing(1);
+}
+
+// A redacted screenshot of a Miro frame, under its link on a prototype's insights page.
+.dlp-insights-frame {
+  margin: govuk-spacing(2) 0 0;
+}
+
+.dlp-insights-frame__image {
+  border: 1px solid $dlp-border-grey;
+  display: block;
+  height: auto;
+  margin-bottom: govuk-spacing(1);
+  max-width: 100%;
+}

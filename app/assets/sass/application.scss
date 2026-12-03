@@ -1430,3 +1430,6 @@ $dlp-confidence-low: govuk-colour("orange");
 
 // The site's own pages: plan maker home and section pages.
 @import "site-structure";
+
+// Insights: research notes about each prototype (app/views/insights)
+@import "insights";

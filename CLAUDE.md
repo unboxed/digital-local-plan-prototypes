@@ -282,10 +282,10 @@ consultant's and the inspector's screens use their own headers).
 1. `app/views/partials/service-header/macro.njk` (`appServiceHeader({ activeSection, sections })`)
    renders the organisation name, the service name (`app/config.json`'s `serviceName`, "Digital
    Local Plans: Alpha prototypes") and a nav row: **Plan maker home**, then each section from
-   `site-map.js`. The active nav item is `#1d8feb` (a precise brand blue, not a `govuk-colour()`
+   `site-map.js`, then **Insights** (`/insights`, see "Insights" below). The active nav item is `#1d8feb` (a precise brand blue, not a `govuk-colour()`
    tint); everything else is white — see `app/assets/sass/_service-header.scss`.
 2. `activeSection` is set by a `router.use` middleware at the top of `app/routes.js` from the
-   path: `'intro'` for `/` and `/start` (no nav row, as you haven't started a plan yet), `'home'`
+   path: `'intro'` for `/` and `/start` (the nav row has only Insights, as you haven't started a plan yet), `'home'`
    for `/plan` and its dashboard features, otherwise the section whose `href` the path starts
    with. The same middleware sets `siteSections`, `planName` and `planTypeName` for every template.
 
@@ -1748,6 +1748,52 @@ paragraph page ("Map layers" section).
   `gis-layers.js`, each with its own Plan/Evidence tag. They don't read the session's shared
   collection, so nothing testers add elsewhere changes them. Examination uses the paragraph's
   policy area.
+
+## Insights
+
+`/insights` (`app/views/insights/`) is **internal research**: what the team learned about each
+prototype from 1:1 testing, design drop-ins, the Convergathon, ODP camp and Show and Tell. It is
+not part of the service being prototyped, so it sits outside `/plan`, as the last item in the
+header nav (`activeSection` `'insights'`).
+
+- **The data is `app/data/insights-data.json`**, the prototype insights register exported as
+  JSON. It is **read-only source data**, regenerated from the register: don't edit it by hand,
+  apart from each prototype's `prototypeUrl`. Never copy its contents into templates.
+- **It must never carry real people's names.** The export replaces them with `[name]`; nothing in
+  the section may add any. The prototypes' dummy names (Danny Dyer and so on) are fine, by request.
+- **Everything is worked out in `app/data/insights.js`**: themes and types in `meta` order,
+  counts, filter options and each insight's text (`linkifyText`: escaped, with http(s) addresses
+  made links, so templates mark it `safe`). Counts are never hard-coded.
+- `PROTOTYPE_ROUTES` there repeats each prototype's route and is used only when `prototypeUrl` is
+  null, because the register has no URL column and a regenerated file would drop the routes.
+  Change a route in both places.
+- **Miro frames are read only through `getMiroFrames(prototypeId)`**, so the source can later be
+  swapped for the Miro API (thumbnails, sticky notes) without touching the templates. No API
+  calls, keys or dependencies yet.
+- Pages: `/insights` (themes and prototypes), `/insights/:slug` (details, View the prototype,
+  value proposition assumptions, summary, Miro frames) and `/insights/:slug/all` (raw insights by
+  type). Its filters are a GET form reusing `.dlp-sds-filters`, with fields `_type`, `_source`,
+  `_role` and `_screen`: the underscore stops the kit saving them into the session, so a filtered
+  view is just its URL. Every list says so when it's empty (EXM-02 and EXM-03 have no insights).
+- Insight text is shown exactly as written (`white-space: pre-wrap` keeps its double spaces):
+  don't correct, trim or summarise it.
+- **Prototype screenshots** (`app/assets/images/insights/prototypes/<slug>.jpg`) show above
+  each prototype's View the prototype button. They're made by
+  `scripts/capture-prototype-screenshots.js`: with `npm run dev` running, run
+  `node scripts/capture-prototype-screenshots.js` (or `--only=ev-01,pol-04`). It opens each
+  `prototypeUrl` in headless Chrome in a fresh session and saves the top of the page, with no
+  dependencies (Chrome's remote debugging protocol, Node's own `fetch` and `WebSocket`). The
+  pages are shown as they are, **including the prototypes' example people** (Danny Dyer, Priya
+  Shah and so on): they're dummy names, kept by request, unlike real people's names, which
+  Insights never shows.
+- **Miro screenshots** (`app/assets/images/insights/miro/<slug>-<frame date>.jpg`) show under
+  their frame on a prototype's page; `getMiroFrames` finds them by file name. **They are redacted
+  copies**: the boards show participants' names on sticky notes (the register's `[name]`s), so
+  every name is blacked out, and they are saved 2400px wide so the smallest sticky text can't be
+  read. The original exports go in the git-ignored `Miro screenshots/` folder and must never be
+  committed. Redact any new screenshot the same way, and check it by eye as well as by OCR: OCR
+  missed names on the first pass. The dummy names in prototype screens on the boards (Danny Dyer,
+  Priya Shah and so on) stay, by request; only real people's names are blacked out.
 
 ## Keeping this file current
 

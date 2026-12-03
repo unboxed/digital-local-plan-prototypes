@@ -1,8 +1,8 @@
 {#
   Site-wide, non-crown-branded service header (see CLAUDE.md's "No crown branding" rule — this
   is a custom header, not GOV.UK Frontend's branded header/crest). Shows the organisation and
-  service name and, once you're in a plan, a nav row of the plan's sections (app/data/site-map.js)
-  with the current one highlighted. Rendered from layouts/main.html's `header` block.
+  service name and a nav row: once you're in a plan, the plan's sections (app/data/site-map.js)
+  then Insights, with the current one highlighted; before that, Insights alone. Rendered from layouts/main.html's `header` block.
 
   Usage:
     {% from "partials/service-header/macro.njk" import appServiceHeader %}
@@ -12,8 +12,9 @@
   imported without "with context" (the default, and what we use here) doesn't inherit the
   calling template's context, only its own explicit parameters.
 
-  params.activeSection: 'intro' (home and plan start: no nav) | 'home' (plan maker home) | a
-  section id from site-map.js. Set by routes.js middleware from the URL.
+  params.activeSection: 'intro' (home and plan start: Insights is the only nav item) | 'home' (plan maker home) | a
+  section id from site-map.js | 'insights' (the Insights section, last in the nav). Set by
+  routes.js middleware from the URL.
   params.sections: site-map.js SECTIONS.
   params.organisationName, params.serviceName: string (required) — see app/config.json
 #}
@@ -24,9 +25,12 @@
     <p class="app-service-header__org">{{ params.organisationName }}</p>
     <div class="app-service-header__service">
       <p class="app-service-header__service-name">{{ params.serviceName }}</p>
-      {% if params.activeSection != "intro" %}
-      <nav class="app-service-header__nav" aria-label="Plan sections">
+      {# On the home and plan start pages ('intro') you haven't started a plan, so the nav row has
+         only Insights; everywhere else it has the plan's sections too. #}
+      {% set intro = params.activeSection == "intro" %}
+      <nav class="app-service-header__nav" aria-label="Main">
         <ul class="app-service-header__nav-list">
+          {% if not intro %}
           <li class="app-service-header__nav-item">
             <a class="app-service-header__nav-link {%- if params.activeSection == 'home' %} app-service-header__nav-link--active{% endif %}"
                href="/plan" {%- if params.activeSection == 'home' %} aria-current="page"{% endif %}>Plan maker home</a>
@@ -37,9 +41,14 @@
                href="{{ section.href }}" {%- if params.activeSection == section.id %} aria-current="true"{% endif %}>{{ section.title }}</a>
           </li>
           {% endfor %}
+          {% endif %}
+          {# Not a plan section: the team's research notes about the prototypes (/insights). #}
+          <li class="app-service-header__nav-item">
+            <a class="app-service-header__nav-link {%- if params.activeSection == 'insights' %} app-service-header__nav-link--active{% endif %}"
+               href="/insights" {%- if params.activeSection == 'insights' %} aria-current="true"{% endif %}>Insights</a>
+          </li>
         </ul>
       </nav>
-      {% endif %}
     </div>
     {# Back to the site's home page, from anywhere (the external header has it too). #}
     <a class="app-header-home" href="/">Prototypes home</a>
