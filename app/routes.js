@@ -10399,7 +10399,8 @@ router.get('/plan/:section/:slug', (req, res, next) => {
 // A moved prototype's page with no route of its own (the kit would have rendered it from the
 // URL): render it from its old view folder. `x` is views/<folder>/x.html or views/<folder>/x/index.html.
 const VIEWS_DIR = path.join(__dirname, 'views')
-router.get('/plan/*', (req, res, next) => {
+// Express 5 needs a named wildcard (`*rest`); the handler reads req.path, not the param.
+router.get('/plan/*rest', (req, res, next) => {
   const move = MOVED_VIEWS.find(([prefix]) => startsWithPrefix(req.path, prefix))
   if (!move) return next()
   const rest = req.path.slice(move[0].length).replace(/\/$/, '')

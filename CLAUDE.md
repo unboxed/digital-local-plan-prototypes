@@ -98,6 +98,10 @@ npm run dev     # run the prototype locally with hot reload, at http://localhost
   element ids — a page can carry more than one tag picker, so nothing in
   `app/assets/javascripts/application.js` may assume a single instance. Guard every optional
   part, so a screen using only some of the markup can't throw and kill the page's JS.
+- **The kit is version 14, on Express 5** (Node 22 or later). Route paths use path-to-regexp 8:
+  a wildcard must be named (`'/plan/*rest'`, not `'/plan/*'`), an optional segment is written
+  `{/:name}` rather than `:name?`, and `(`, `)`, `?`, `+` and `*` aren't allowed bare in a path.
+  `req.query` is read-only, so filters are copied into session data, never assigned to it.
 - **The kit's session middleware auto-stores both `req.body` and `req.query`** into
   `req.session.data`, and skips fields whose name starts with `_`. Name transient control
   fields accordingly (e.g. `_returnTo`), and avoid reusing a field name that another screen
@@ -262,7 +266,7 @@ removed. How it works, all at the top and bottom of `app/routes.js`:
 
 - `MOVED_URLS` redirects any old address (keeping the rest of the path and the query) to its new
   one, so old bookmarks and shared links still work. `/user-stories` goes to `/`.
-- `MOVED_VIEWS` maps each new URL prefix to its old view folder. A catch-all `router.get('/plan/*')`
+- `MOVED_VIEWS` maps each new URL prefix to its old view folder. A catch-all `router.get('/plan/*rest')`
   at the **end** of routes.js renders pages that have no route of their own (the kit's
   file-based routing would have rendered them from the URL before the move) from that folder.
   So a new plain page in, say, `views/evidence/foo.html` is at `/plan/sources/foo`.

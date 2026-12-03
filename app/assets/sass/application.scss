@@ -1262,7 +1262,7 @@ $dlp-confidence-low: govuk-colour("orange");
 }
 
 .dlp-excerpt--selected {
-  background: govuk-colour("light-grey");
+  background: govuk-colour("black", $variant: "tint-95");
   border-color: govuk-colour("black");
 }
 
@@ -1292,7 +1292,7 @@ $dlp-confidence-low: govuk-colour("orange");
 
 .dlp-excerpt__ref {
   @include govuk-font($size: 16, $weight: bold);
-  background: govuk-colour("light-grey");
+  background: govuk-colour("black", $variant: "tint-95");
   border: 1px solid $dlp-border-grey;
   border-radius: 3px;
   padding: 0 govuk-spacing(1);
@@ -1343,7 +1343,7 @@ $dlp-confidence-low: govuk-colour("orange");
 // policies) and the panel that shows the selected one's full text. Highlights the row whose
 // link is currently shown in the panel alongside it.
 .dlp-resource-row--selected {
-  background: govuk-colour("light-grey");
+  background: govuk-colour("black", $variant: "tint-95");
 }
 
 // Examination - inspector view: policy text collapsed to its opening lines (initTruncate),
