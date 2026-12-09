@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Prototype insights register",
-    "generated": "2026-11-30",
+    "generated": "2026-12-09",
     "source": "Prototype_insights_register.xlsx",
     "themes": [
       "Evidence",
@@ -522,10 +522,12 @@
       "theme": "Examination",
       "serviceUser": "Planning Policy Officer, Inspector",
       "scenario": null,
-      "valuePropositionAssumptions": [],
+      "valuePropositionAssumptions": [
+        "If we can create a single source of truth for modifications, where all officers can contribute and Inspectors can view a live version, officers will spend less time managing versions and have less risk of using an incorrect version."
+      ],
       "prototypeUrl": "/plan/make/mods",
       "summary": {
-        "note": "Design drop-in only (Modifications, 23 November 2026), taken from a written summary of the session.",
+        "note": "Mostly from the Modifications design drop-in (23 November 2026, written summary), plus four suggestions from a policy officer.",
         "workingWell": [
           "Clear distinction between main and additional modifications, with each linked to its policy and the current wording alongside.",
           "The tracked changes view was called the most valuable feature; the 'reason for the change' field, filters by owner and automatic numbering were also valued.",
@@ -537,7 +539,8 @@
           "Lock reference numbers at consultation, keep them in plan order and update them automatically.",
           "Show several modifications alongside the whole policy, allow comparing versions, and keep a timestamped audit of who changed what.",
           "Add a sign-off step that mirrors policy writing, and allow links to specific draft modifications for outside stakeholders.",
-          "Cover typos, map changes, policies with no modifications and a count of what's left; capturing hearing discussions is still an open problem."
+          "Cover typos, map changes, policies with no modifications and a count of what's left; capturing hearing discussions is still an open problem.",
+          "A policy officer added: show GIS layers where a modification changes the map, keep draft modifications clearly separate from the schedule (with progress tiles on the drafts page), and provide a PDF export in the standard modifications table format."
         ],
         "status": "Draft, written by Claude from the insights. Review before relying on it."
       },
@@ -7520,6 +7523,50 @@
       "dataNote": "Added from the Miro frame 'Modifications: EXM-04 | Design drop-in | 2026-11-23'. Wording is from a written summary of the frame rather than individual sticky notes."
     },
     {
+      "id": "EXM-04-033",
+      "prototypeId": "EXM-04",
+      "type": "Improve",
+      "source": "1:1 testing",
+      "participantRole": "Planning policy officer",
+      "screen": null,
+      "text": "mod can be a change to a map so need to show GIS layers",
+      "miroUrl": null,
+      "dataNote": "From 'Suggestions from policy officer' in the Summary column of the original sheet. Session type not stated; recorded as 1:1 testing. Please confirm."
+    },
+    {
+      "id": "EXM-04-034",
+      "prototypeId": "EXM-04",
+      "type": "Improve",
+      "source": "1:1 testing",
+      "participantRole": "Planning policy officer",
+      "screen": null,
+      "text": "make sure there is a clear disctinction between 'draft modifications' and 'schedule'",
+      "miroUrl": null,
+      "dataNote": "From 'Suggestions from policy officer' in the Summary column of the original sheet. Session type not stated; recorded as 1:1 testing. Please confirm."
+    },
+    {
+      "id": "EXM-04-035",
+      "prototypeId": "EXM-04",
+      "type": "Improve",
+      "source": "1:1 testing",
+      "participantRole": "Planning policy officer",
+      "screen": null,
+      "text": "progress tiles and status can stay in the 'drafts' page, not in schedule",
+      "miroUrl": null,
+      "dataNote": "From 'Suggestions from policy officer' in the Summary column of the original sheet. Session type not stated; recorded as 1:1 testing. Please confirm."
+    },
+    {
+      "id": "EXM-04-036",
+      "prototypeId": "EXM-04",
+      "type": "Improve",
+      "source": "1:1 testing",
+      "participantRole": "Planning policy officer",
+      "screen": null,
+      "text": "essential to have an export to pdf option, with table like this: https://www.cityoflondon.gov.uk/assets/Services-Environment/City-Plan-2040-Table-of-Main-Modifications.pdf",
+      "miroUrl": null,
+      "dataNote": "From 'Suggestions from policy officer' in the Summary column of the original sheet. Session type not stated; recorded as 1:1 testing. Please confirm."
+    },
+    {
       "id": "PUB-01-001",
       "prototypeId": "PUB-01",
       "type": "Like",
@@ -7997,33 +8044,33 @@
       "prototypeId": "PUB-01",
       "type": "Like",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": "Search",
       "text": "Likes the view of representations - might help making planning arguments",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-045",
       "prototypeId": "PUB-01",
       "type": "Like",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": "Search",
       "text": "Examination details / evidence - helps makes better arguments",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-046",
       "prototypeId": "PUB-01",
       "type": "Like",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": "Interactive map",
       "text": "Likes to be able to spatial search - link to the policy is really",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-047",
@@ -8558,55 +8605,55 @@
       "prototypeId": "PUB-01",
       "type": "Improve",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Ability to make personal notes on top of",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-096",
       "prototypeId": "PUB-01",
       "type": "Improve",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Would like 'needs' data - to get to the data underneath - helps focus on the specific data for site / area",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-097",
       "prototypeId": "PUB-01",
       "type": "Improve",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Add monitoring data - generally difficult to get to and access, more live data would also  good/",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-098",
       "prototypeId": "PUB-01",
       "type": "Improve",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Link to the most up to date 5 year housing land supply - who is updating that? is it the most up to date document",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-099",
       "prototypeId": "PUB-01",
       "type": "Improve",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Ability to make sure you've read through all the details",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-100",
@@ -9273,66 +9320,66 @@
       "prototypeId": "PUB-01",
       "type": "General",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Spatial search is more useful for developer than postcode - sites don't have postcode yet",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-161",
       "prototypeId": "PUB-01",
       "type": "General",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "By printing it and reading through everything is about making sure you've seen everything",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-162",
       "prototypeId": "PUB-01",
       "type": "General",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Seeing the difference between the plans at different stages",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-163",
       "prototypeId": "PUB-01",
       "type": "General",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Sometimes we're late to the party - being able to catch-up on the policy history is useful",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-164",
       "prototypeId": "PUB-01",
       "type": "General",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Expectations",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-165",
       "prototypeId": "PUB-01",
       "type": "General",
       "source": "1:1 testing",
-      "participantRole": "Member of the public",
+      "participantRole": "Developer",
       "screen": null,
       "text": "Pulling everything in together",
       "miroUrl": null,
-      "dataNote": null
+      "dataNote": "Recorded under 'Members of public' in the original sheet; the sheet now attributes it to a developer."
     },
     {
       "id": "PUB-01-166",
