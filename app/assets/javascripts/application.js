@@ -2936,7 +2936,7 @@ function initGisMap (root) {
     heading.textContent = layerName
     box.appendChild(heading)
     const properties = feature.properties || {}
-    const skip = /^(objectid|fid|shape|globalid|illustrative)/i
+    const skip = /^(objectid|fid|shape|globalid|illustrative|_)/i
     Object.keys(properties)
       .filter(key => !skip.test(key) && properties[key] !== null && properties[key] !== '')
       .slice(0, 5)
@@ -2952,9 +2952,16 @@ function initGisMap (root) {
     const style = styleFor(index)
     const name = checkbox.getAttribute('data-dlp-gis-layer-name') || ''
     const layer = L.geoJSON(data, {
-      style: () => ({ color: style.color, weight: 2, dashArray: style.dashArray, fillOpacity: 0.15 }),
+      // A feature can carry its own fill (_fill, for a choropleth) and size (_radius, for a point
+      // sized by its value); everything else is styled by its layer.
+      style: feature => {
+        const own = (feature && feature.properties) || {}
+        return own._fill
+          ? { color: '#ffffff', weight: 1, fillColor: own._fill, fillOpacity: 0.6 }
+          : { color: style.color, weight: 2, dashArray: style.dashArray, fillOpacity: 0.15 }
+      },
       pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
-        radius: 5, color: style.color, weight: 2, dashArray: style.dashArray, fillOpacity: 0.6
+        radius: (feature.properties && feature.properties._radius) || 5, color: style.color, weight: 2, dashArray: style.dashArray, fillOpacity: 0.6
       }),
       onEachFeature: (feature, featureLayer) => featureLayer.bindPopup(() => popupFor(feature, name))
     })
@@ -2974,7 +2981,8 @@ function initGisMap (root) {
     }
     setStatus(checkbox, 'Loading…')
     if (!loaded[id]) {
-      loaded[id] = fetch('/gis-layers/' + encodeURIComponent(id) + '/geojson')
+      // A layer can name its own data address (data-dlp-gis-url); otherwise it's a catalogue layer.
+      loaded[id] = fetch(checkbox.getAttribute('data-dlp-gis-url') || '/gis-layers/' + encodeURIComponent(id) + '/geojson')
         .then(response => response.ok ? response.json() : Promise.reject(new Error(response.status)))
     }
     loaded[id].then(data => {

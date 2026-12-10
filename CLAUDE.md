@@ -1174,6 +1174,10 @@ AMR; no Figma.
   `add-indicator:<kind>` and `remove-indicator:<id>`. `vooIndicatorView` shapes one for every
   page. Indicators are numbered within their outcome in monitoring (M4.2).
 - **Every workspace has an inert "Invite collaborators" button**, as in Policy drafting and MODs.
+- **"View in new window"** in the sources pane's heading opens the source being viewed on its own
+  page (`/sources/:vooSource?_for=<kind>`, `vision/source.html`), read-only, with a picker over the
+  same sources as the pane (`vooAllSources`, `VOO_SOURCE_ORDER`); the picker's GET form goes
+  through `/sources?_source=` to the source's own address.
 - **NPPF and London Plan references are real, with summarised wording; everything else is
   invented**: the SWOT, drafts, baseline figures, consultation summaries, monitoring figures,
   the "nationally prescribed metrics" (MHCLG hasn't published a list) and the data format. The
@@ -1186,7 +1190,12 @@ AMR; no Figma.
   indicators, keyed by indicator id, with figures planning data already knows filled in
   (`MONITORING_FIGURES`). A qualitative indicator gets a rating (`VD.RATINGS`: On track, Some
   progress, Not on track, Too early to say) and a narrative instead of a figure. The report's page
-  says "Check and submit".
+  says "Check and submit". Each section has the GOV.UK "Have you completed this section?"
+  question; sending needs every section complete, every figure entered and no "[placeholder]"
+  left. Progress on an outcome (`vooProgress`) compares the figure with a straight line from
+  baseline to target: On track, Some progress or Not on track, always written out. The check page
+  previews the data and `/data.csv` downloads it; sending sets a reference. Nothing is sent
+  anywhere.
 - **The nationally prescribed metrics are Table 3 of the plan-making reforms consultation**
   (chapter 10, `VD.METRICS`, `METRICS_SOURCE_URL`): proposed, not yet prescribed. Names are the
   table's own wording; the codes (HOU1, ECO1, ENV4…), units and `kind` are added for the prototype.
@@ -1196,18 +1205,36 @@ AMR; no Figma.
   (`indicator.metric`); the adopted plan links five, and its tenth outcome (net zero buildings)
   goes with ENV4.
 - **Submit monitoring data** (`/monitoring/submit-data/:vooDataYear`, `monitoring/data*.html`)
-  follows Create timetable: one table per year (standardised metrics by category, then each
-  outcome's indicators, then your own metrics), Add or Change to a page per row
-  (`rows/metric-<code>` or `rows/indicator-<id>`: reference, value or rating and narrative, notes,
-  entry date set on save), "Add a metric" for your own (`report.extras`), and the same export: a
+  follows Create timetable: one table per year (each outcome's indicators, then the
+  standardised metrics by category, by request; "your own metrics" was removed by request), Add or Change to a page per
+  row (`rows/metric-<code>` or `rows/indicator-<id>`: reference, value or rating and narrative,
+  notes, entry date set on save), and the same export: a
   zip of a data and a metadata CSV (`pmZip`, `pmCsv`) and a link that opens Check and Provide.
   **It edits the same figures as the annual monitoring report**, so the two always agree; a
-  submitted year is read-only. The CSV format is illustrative. Each section has the
-  GOV.UK "Have you completed this section?" question; sending needs every section complete, every
-  figure entered and no "[placeholder]" left. Progress on an outcome (`vooProgress`) compares the
-  figure with a straight line from baseline to target: On track, Some progress or Not on track,
-  always written out. The check page previews the data and `/data.csv` downloads it; sending sets
-  a reference. Nothing is sent anywhere.
+  submitted year is read-only. The CSV format is illustrative.
+- **"View detail"** under each outcome in the report document (`monitoring/document.html`) opens
+  charts and tables after Southampton's AMR 2024/25, built by `vooOutcomeDetail`: homes completed
+  each year against what's needed, large and small sites, density bands, affordable homes by
+  tenure, office floorspace each year and by type, how people travel, every quantitative
+  indicator's progress against its target, and each qualitative one's assessments so far. History
+  before the monitoring years is `VD.DETAIL` (invented, but it adds up to the baseline and the
+  reported figures); monitoring years are read from the reports, so changing a figure changes its
+  chart. Bar charts are inline SVG from geometry worked out in `vooBarChart` (one colour, round
+  gridline steps, a dashed reference line labelled in a key below, a value label on the last bar,
+  a `<title>` tooltip per bar); shares are HTML stacked bars (`vooStacked`). Every chart has a
+  "Show the data" table (`tableHead`, `tableRows`, built in the route). Charts are in
+  `partials/charts.html`.
+- **Spatial monitoring** (`/monitoring/maps`, "Spatial monitoring" under Monitor; it was "Maps of
+  monitoring data") puts example spatial data for 2029/30 (`app/data/vision-maps.js`, all
+  illustrative: site allocations, housing and employment completions sized by size, density by
+  area, prior approvals, flood risk) and the City's real Identified Residential Areas on the
+  shared GIS map. The layer list sits in a box as tall as the map and scrolls (`.dlp-voo-map`,
+  after the public view's `.dlp-pub-layers`). Under it, "Map data", headed by an inert "Add GIS
+  layer" button, shows one layer's table at a time, chosen in a GET form (`_layer`, applied on change by
+  `initAutosubmit`, Show as the fallback). Its totals agree with HOU1 and ECO1 for 2029/30. For
+  this, `initGisMap` gained two optional things: a layer's own data address (`data-dlp-gis-url`
+  on its checkbox) and per-feature styling (`_fill` for a choropleth, `_radius` for a sized point;
+  properties starting `_` are left out of popups).
 - **Comments and assignees** stand in for collaboration: every comment is from Priya Shah, and a
   "Prototype only" panel says so. The team is MODs' `TEAM`.
 

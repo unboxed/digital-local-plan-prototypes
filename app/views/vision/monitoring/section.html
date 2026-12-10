@@ -105,11 +105,11 @@
     <p class="govuk-body-s dlp-miq-muted">Progress on a figure is worked out when you save: a straight line from the baseline to the target, compared with this year’s figure. For a narrative, you choose how it is going.</p>
 
   {% else %}
-    <p class="govuk-body-s dlp-miq-muted">
-      From Table 3 of the <a class="govuk-link" href="{{ metricsSourceUrl }}">plan-making reforms consultation</a>, proposed but not yet prescribed.
-      Minerals and waste metrics aren’t needed: the plan has no minerals and waste policies.
-      You can also enter these in <a class="govuk-link" href="{{ VOO }}/monitoring/submit-data/{{ year.id }}">Submit monitoring data</a>.
-    </p>
+    {# The shared "Prototype only" panel's dashed box, with its own wording, by request. #}
+    <aside class="dlp-ce-handoff" aria-label="Prototype only">
+      <p class="dlp-ce-handoff__label">Prototype only</p>
+      <p class="govuk-body govuk-!-margin-bottom-0">The Government has not prescribed any standardised metrics for annual reporting on local plans. This is only a concept for discussion.</p>
+    </aside>
     {% for metric in metricRows %}
       <section class="dlp-voo-figure-card" aria-labelledby="metric-{{ metric.code }}">
         <h2 class="govuk-heading-m govuk-!-margin-bottom-2" id="metric-{{ metric.code }}">{{ metric.code }}: {{ metric.name }}</h2>
