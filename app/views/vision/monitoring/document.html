@@ -4,6 +4,7 @@
 #}
 {% extends "vision/partials/layout.html" %}
 {% from "vision/partials/macros.html" import vooProgressTag, vooProgressBar %}
+{% from "vision/partials/charts.html" import vooChart %}
 
 {% set pageName = year.name + " annual monitoring report" %}
 
@@ -58,6 +59,16 @@
                 {% endif %}
               </div>
             {% endfor %}
+            {% set blocks = details[loop.index0] %}
+            {% if blocks | length %}
+              <details class="govuk-details dlp-voo-detail">
+                <summary class="govuk-details__summary"><span class="govuk-details__summary-text">View detail<span class="govuk-visually-hidden"> for {{ row.ref }}, {{ row.outcome.title }}</span></span></summary>
+                <div class="govuk-details__text">
+                  {% for block in blocks %}{{ vooChart(block) }}{% endfor %}
+                  <p class="govuk-body-s dlp-miq-muted">Figures before 2028/29 are illustrative, written for the prototype.</p>
+                </div>
+              </details>
+            {% endif %}
           </div>
         {% endfor %}
 

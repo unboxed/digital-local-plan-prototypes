@@ -276,10 +276,15 @@
   <section class="dlp-pw2-pane dlp-pd-pane dlp-voo-side" aria-labelledby="voo-side-heading" data-dlp-split-pane="sources">
     <div class="dlp-pw2-pane__heading">
       <h2 class="govuk-heading-s dlp-pw2-pane__title" id="voo-side-heading">Sources and discussion</h2>
-      <button type="button" class="dlp-pw2-pane__close" data-dlp-split-close="sources">
-        <span aria-hidden="true">&#10005;</span>
-        <span class="govuk-visually-hidden">Close the sources panel</span>
-      </button>
+      <span class="dlp-pw2-pane__actions">
+        <a class="govuk-link dlp-pw2-pane__link" href="{{ VOO }}/sources/{{ source.id }}?_for={{ kind }}" target="_blank" rel="noopener noreferrer">
+          View in new window<span class="govuk-visually-hidden">: {{ source.name }} (opens in a new tab)</span>
+        </a>
+        <button type="button" class="dlp-pw2-pane__close" data-dlp-split-close="sources">
+          <span aria-hidden="true">&#10005;</span>
+          <span class="govuk-visually-hidden">Close the sources panel</span>
+        </button>
+      </span>
     </div>
 
     <div class="dlp-pw2-pane__body">

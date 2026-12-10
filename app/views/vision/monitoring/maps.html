@@ -1,0 +1,210 @@
+{#
+  Spatial monitoring: example spatial data for 2029/30 on the shared GIS map (initGisMap,
+  data-dlp-gis-map). The markup is the gisMap macro's, with each example layer's own data address
+  in data-dlp-gis-url; the City's real Identified Residential Areas come from the catalogue.
+  The layer list scrolls inside a box as tall as the map, like the public view's layer map.
+  "Map data" under it shows the chosen layer's table, so nothing is shown only on the map.
+#}
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "Spatial monitoring" %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}: monitoring 2029/30</span>
+<h1 class="govuk-heading-l">Spatial monitoring</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <p class="govuk-body">
+      Where development happened this year, against the plan’s site allocations, density, prior
+      approvals and flood risk. Choose the layers to show.
+    </p>
+    <div class="govuk-inset-text">
+      The sites, completions and areas are illustrative, written for the prototype, and their
+      shapes are rough. The City’s Identified Residential Areas are real.
+    </div>
+  </div>
+</div>
+
+<div class="dlp-gis-map dlp-voo-map" data-dlp-gis-map>
+  <fieldset class="govuk-fieldset dlp-gis-map__layers">
+    <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Choose layers to show on the map</legend>
+    <ul class="dlp-gis-map__list">
+      {% for layer in layers %}
+        <li class="dlp-gis-map__item" data-dlp-gis-map-item>
+          <div class="govuk-checkboxes govuk-checkboxes--small">
+            <div class="govuk-checkboxes__item">
+              <input class="govuk-checkboxes__input" type="checkbox" id="map-{{ layer.id }}"
+                     data-dlp-gis-layer="{{ layer.id }}" data-dlp-gis-layer-name="{{ layer.name }}"
+                     {%- if layer.url %} data-dlp-gis-url="{{ layer.url }}"{% endif %}
+                     {%- if layer.id in selected %} checked{% endif %}>
+              <label class="govuk-label govuk-checkboxes__label dlp-gis-map__label" for="map-{{ layer.id }}">
+                <span class="dlp-gis-map__swatch" data-dlp-gis-swatch aria-hidden="true"></span>
+                {{ layer.name }}
+              </label>
+            </div>
+          </div>
+          <div class="dlp-gis-map__meta">
+            <span class="govuk-body-s">{{ layer.description }}</span>
+            {% if layer.id == "voo-density" %}
+              <ul class="dlp-voo-legend dlp-voo-legend--stacked" aria-label="Density bands">
+                {% for band in densityBands %}<li><span class="dlp-voo-legend__swatch" style="background: {{ band.fill }}"></span>{{ band.name }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            {% if layer.illustrative %}<span class="dlp-gis-map__note">Illustrative, not real data</span>{% endif %}
+            <span class="dlp-gis-map__status" data-dlp-gis-status aria-live="polite"></span>
+            {% if layer.dataUrl %}
+              <a class="govuk-link dlp-gis-map__data" href="{{ layer.dataUrl }}" target="_blank" rel="noopener noreferrer">Layer data<span class="govuk-visually-hidden"> for {{ layer.name }} (opens in a new tab)</span></a>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    <button type="button" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0 dlp-gis-map__zoom" data-dlp-gis-zoom hidden>
+      Zoom to selected layers
+    </button>
+  </fieldset>
+  <div class="dlp-gis-map__frame">
+    <div class="dlp-gis-map__canvas" data-dlp-gis-canvas
+         role="region" aria-label="Map of the selected layers. The same data is in the tables below."></div>
+    <p class="govuk-body-s dlp-gis-map__fallback" data-dlp-gis-fallback>
+      The map needs JavaScript and an internet connection. The same data is in the tables below.
+    </p>
+  </div>
+</div>
+
+<section id="map-data" aria-labelledby="map-data-heading">
+  <h2 class="govuk-heading-m govuk-!-margin-top-6" id="map-data-heading">Map data</h2>
+  {# A placeholder: adding a layer isn't built here yet. #}
+  {{ govukButton({ text: "Add GIS layer", classes: "govuk-button--secondary", type: "button" }) }}
+  {# Choosing a layer loads its table (initAutosubmit); Show is the no-JavaScript fallback. #}
+  <form method="get" action="{{ VOO }}/monitoring/maps#map-data" class="dlp-voo-layer-picker" data-dlp-autosubmit novalidate>
+    <div class="govuk-form-group govuk-!-margin-bottom-0">
+      <label class="govuk-label govuk-label--s" for="map-data-layer">Layer</label>
+      <select class="govuk-select" id="map-data-layer" name="_layer">
+        {% for layer in layers %}
+          {% set key = "residential" if layer.real else layer.id | replace("voo-", "") %}
+          <option value="{{ key }}" {%- if key == tableLayer %} selected{% endif %}>{{ layer.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">Show</button>
+  </form>
+
+  {% macro head(cells) %}
+    <thead class="govuk-table__head"><tr class="govuk-table__row">
+      {% for cell in cells %}<th scope="col" class="govuk-table__header {%- if cell.numeric %} govuk-table__header--numeric{% endif %}">{{ cell.text or cell }}</th>{% endfor %}
+    </tr></thead>
+  {% endmacro %}
+
+  <div class="dlp-voo-table-wrap govuk-!-margin-top-4">
+  {% if tableLayer == "allocations" %}
+    <table class="govuk-table govuk-!-font-size-16">
+      <caption class="govuk-table__caption govuk-table__caption--s">Site allocations</caption>
+      {{ head(["Allocation", "Site", "Allocated for", "Capacity"]) }}
+      <tbody class="govuk-table__body">
+        {% for row in allocations %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header">{{ row.ref }}</th>
+            <td class="govuk-table__cell">{{ row.name }}</td>
+            <td class="govuk-table__cell">{{ row.use }}</td>
+            <td class="govuk-table__cell">{{ row.capacity }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif tableLayer == "housing" %}
+    <p class="govuk-body">{{ totals.onAllocations }} of {{ totals.homes }} homes completed ({{ totals.onAllocationsShare }}%) were on allocated sites.</p>
+    <table class="govuk-table govuk-!-font-size-16">
+      <caption class="govuk-table__caption govuk-table__caption--s">Housing completions 2029/30</caption>
+      {{ head(["Site", { text: "Homes (net)", numeric: true }, "Allocation", "Density", "Flood zone 3"]) }}
+      <tbody class="govuk-table__body">
+        {% for row in housing %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.site }}</th>
+            <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.units }}</td>
+            <td class="govuk-table__cell">{{ row.allocation }}</td>
+            <td class="govuk-table__cell">{{ row.dph }} dph ({{ row.band }})</td>
+            <td class="govuk-table__cell">{{ "Yes" if row.flood else "No" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif tableLayer == "employment" %}
+    <p class="govuk-body">{{ number(totals.floorspaceOnAllocations) }} of {{ number(totals.floorspace) }} sq m of office floorspace ({{ totals.floorspaceShare }}%) was on allocated sites.</p>
+    <table class="govuk-table govuk-!-font-size-16">
+      <caption class="govuk-table__caption govuk-table__caption--s">Employment floorspace completions 2029/30</caption>
+      {{ head(["Site", { text: "Floorspace (sq m, net)", numeric: true }, "Use", "Allocation", "Flood zone 3"]) }}
+      <tbody class="govuk-table__body">
+        {% for row in employment %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.site }}</th>
+            <td class="govuk-table__cell govuk-table__cell--numeric">{{ number(row.area) }}</td>
+            <td class="govuk-table__cell">{{ row.use }}</td>
+            <td class="govuk-table__cell">{{ row.allocation }}</td>
+            <td class="govuk-table__cell">{{ "Yes" if row.flood else "No" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif tableLayer == "density" %}
+    <table class="govuk-table govuk-!-font-size-16">
+      <caption class="govuk-table__caption govuk-table__caption--s">Housing density by area</caption>
+      {{ head(["Area", { text: "Median density", numeric: true }, "Band"]) }}
+      <tbody class="govuk-table__body">
+        {% for row in densityAreas %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.area }}</th>
+            <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.dph }} dph</td>
+            <td class="govuk-table__cell">{{ row.band }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif tableLayer == "prior-approvals" %}
+    <table class="govuk-table govuk-!-font-size-16">
+      <caption class="govuk-table__caption govuk-table__caption--s">Prior approvals: offices to homes</caption>
+      {{ head(["Address", { text: "Homes", numeric: true }, "Status", "Decided"]) }}
+      <tbody class="govuk-table__body">
+        {% for row in priorApprovals %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.address }}</th>
+            <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.units }}</td>
+            <td class="govuk-table__cell">{{ row.status }}</td>
+            <td class="govuk-table__cell">{{ row.decided }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif tableLayer == "flood" %}
+    <p class="govuk-body">{{ totals.inFlood }} {{ "scheme was" if totals.inFlood == 1 else "schemes were" }} completed in flood zone 3 this year, with defences in place.</p>
+    <table class="govuk-table govuk-!-font-size-16">
+      <caption class="govuk-table__caption govuk-table__caption--s">Flood risk areas</caption>
+      {{ head(["Area", "Type"]) }}
+      <tbody class="govuk-table__body">
+        {% for row in floodAreas %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ row.name }}</th>
+            <td class="govuk-table__cell">{{ row.type }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% else %}
+    {% set residential = layers | selectattr("real") | first %}
+    <p class="govuk-body">
+      This is the City’s own layer, drawn from its COMPASS map server, so its data isn’t held here.
+      {% if residential and residential.dataUrl %}<a class="govuk-link" href="{{ residential.dataUrl }}" target="_blank" rel="noopener noreferrer">View the layer’s data on the City’s map server<span class="govuk-visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+    </p>
+  {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block pageScripts %}{% include "partials/gis/map-assets.html" %}{% endblock %}
