@@ -1,0 +1,94 @@
+{#
+  Submit monitoring data: add or change one row, after Create timetable's milestone page. A
+  figure (with its unit) or, for a qualitative metric or indicator, a rating and a narrative; then
+  notes, kept in the CSV. The entry date is set on save.
+#}
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "Add or change monitoring data: " + row.code %}
+{% set f = { value: typed.value if typed else number(row.entry.value), notes: typed.notes if typed else row.entry.notes } %}
+
+{% block main %}
+<a class="govuk-back-link" href="{{ base }}#{{ row.key }}">Back</a>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <form method="post" action="{{ base }}/rows/{{ row.key }}" novalidate>
+      <div class="dlp-tt-title-row govuk-!-margin-bottom-3">
+        <h1 class="govuk-heading-l govuk-!-margin-bottom-0">Add or change monitoring data</h1>
+      </div>
+      <p class="govuk-body govuk-hint">{{ year.name }}: {{ date(year.from) }} to {{ date(year.to) }}</p>
+
+      <span class="govuk-caption-m">{{ "Standardised metric" if row.group == "metrics" else row.outcome.label + ": " + row.outcome.outcome.title }}</span>
+      <h2 class="govuk-heading-m">{{ row.code }}: {{ row.name }}</h2>
+
+      {% set insetHtml %}
+        {% if row.group == "outcomes" %}
+          {% if row.quantitative %}
+            <p class="govuk-body">Baseline <strong>{{ row.indicator.baselineShow or "not set" }}</strong>, target <strong>{{ row.indicator.targetShow or "not set" }}</strong>.</p>
+          {% else %}
+            <p class="govuk-body"><strong>How it is assessed:</strong> {{ row.indicator.assessment }}</p>
+            <p class="govuk-body"><strong>What success looks like:</strong> {{ row.indicator.targetShow }}</p>
+          {% endif %}
+          <p class="govuk-body">{% if row.previous %}You entered <strong>{{ withUnit(row.previous, row.unit) if row.quantitative else row.previous }}</strong> for {{ row.previousYear }}.{% else %}There is no figure for last year.{% endif %}</p>
+        {% endif %}
+        {% if row.related | length %}<p class="govuk-body">{{ "Related to" if row.group == "outcomes" else "Also measures" }} {{ row.related | join("; ") }}.</p>{% endif %}
+        {% if row.entry.fromData %}<p class="govuk-body">This figure came from planning data. Check it before you export.</p>{% endif %}
+      {% endset %}
+      {% if insetHtml | trim %}<div class="govuk-inset-text dlp-tt-inset">{{ insetHtml | safe }}</div>{% endif %}
+
+      <div class="dlp-tt-outline">
+        <div class="govuk-form-group">
+          <label class="govuk-label govuk-label--m" for="reference">Reference</label>
+          <div class="govuk-hint" id="reference-hint">This is created automatically.</div>
+          <input class="govuk-input" id="reference" type="text" value="{{ row.reference }}" disabled aria-describedby="reference-hint">
+        </div>
+
+        {% if row.quantitative %}
+          <div class="govuk-form-group {%- if errors.value %} govuk-form-group--error{% endif %}">
+            <label class="govuk-label govuk-label--m" for="value">Value</label>
+            <div class="govuk-hint" id="value-hint">The figure for {{ year.name }}</div>
+            {% if errors.value %}<p id="value-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.value }}</p>{% endif %}
+            <div class="govuk-input__wrapper">
+              <input class="govuk-input govuk-input--width-10 {%- if errors.value %} govuk-input--error{% endif %}" id="value" name="_value" type="text" inputmode="decimal" spellcheck="false" value="{{ f.value }}" aria-describedby="value-hint{% if errors.value %} value-error{% endif %}">
+              {% if row.unit %}<div class="govuk-input__suffix" aria-hidden="true">{{ row.unit }}</div>{% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="govuk-form-group">
+            <fieldset class="govuk-fieldset">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">How is it going?</legend>
+              <div class="govuk-radios govuk-radios--small" data-module="govuk-radios">
+                {% for rating in ratings %}
+                  <div class="govuk-radios__item">
+                    <input class="govuk-radios__input" id="rating{% if not loop.first %}-{{ loop.index }}{% endif %}" name="_rating" type="radio" value="{{ rating }}" {%- if row.entry.rating == rating %} checked{% endif %}>
+                    <label class="govuk-label govuk-radios__label" for="rating{% if not loop.first %}-{{ loop.index }}{% endif %}">{{ rating }}</label>
+                  </div>
+                {% endfor %}
+              </div>
+            </fieldset>
+          </div>
+          <div class="govuk-form-group">
+            <label class="govuk-label govuk-label--m" for="commentary">Narrative</label>
+            <div class="govuk-hint" id="commentary-hint">What this year’s assessment found.</div>
+            <textarea class="govuk-textarea" id="commentary" name="_commentary" rows="6" aria-describedby="commentary-hint">{{ row.entry.commentary }}</textarea>
+          </div>
+        {% endif %}
+
+        <div class="govuk-form-group">
+          <label class="govuk-label govuk-label--m" for="notes">Notes</label>
+          <div class="govuk-hint" id="notes-hint">Enter any comments about this figure, such as how it was worked out (optional). These will be stored in the CSV.</div>
+          <textarea class="govuk-textarea" id="notes" name="_notes" rows="3" aria-describedby="notes-hint">{{ f.notes }}</textarea>
+        </div>
+
+        {% if row.entry.entryDate %}<p class="govuk-body-s govuk-hint govuk-!-margin-bottom-0">Entry date: {{ date(row.entry.entryDate) }}. This is set when you save.</p>{% endif %}
+      </div>
+
+      <div class="govuk-!-margin-top-6 govuk-button-group">
+        {{ govukButton({ text: "Save" }) }}
+        <a class="govuk-link" href="{{ base }}#{{ row.key }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

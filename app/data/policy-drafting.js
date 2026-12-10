@@ -357,6 +357,7 @@ function getSuggestedPolicyAreas (chapterName) {
 module.exports = {
   OFFICERS,
   NPPF_URL,
+  NATIONAL_REQUIREMENTS,
   getRequirementsForChapter,
   LIBRARY_STATUS_COLOURS,
   SOURCE_TYPES,

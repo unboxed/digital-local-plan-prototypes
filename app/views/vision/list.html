@@ -1,0 +1,93 @@
+{% extends "vision/partials/layout.html" %}
+{% from "vision/partials/macros.html" import vooStatusTag %}
+
+{% set pageName = info.titlePlural %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}</span>
+<h1 class="govuk-heading-l">{{ info.titlePlural }}</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    {% if kind == "priority" %}
+      <p class="govuk-body">The few things that matter most for the area, drawn from the SWOT analysis, national policy and the London Plan. Each priority is delivered by objectives.</p>
+    {% elif kind == "objective" %}
+      <p class="govuk-body">What the plan will do to deliver the priorities. Link each objective to the priorities it helps deliver, and reference them in its text.</p>
+    {% else %}
+      <p class="govuk-body">
+        The plan must have <a class="govuk-link" href="{{ regulationUrl }}">no more than {{ maxOutcomes }} measurable outcomes</a>
+        to monitor progress towards the vision. Each needs an indicator, a baseline and a target, and the
+        objectives and policies that deliver it. Once the plan is adopted, they are what you report against each year.
+      </p>
+      <p class="govuk-body govuk-!-font-weight-bold">{{ items | length }} of {{ maxOutcomes }} outcomes</p>
+    {% endif %}
+    <p class="govuk-body">The order here is the order in the document, and sets each one’s number.</p>
+    {% if full %}
+      <div class="govuk-inset-text">You have {{ maxOutcomes }} outcomes, the most a plan can have. Remove one before adding another.</div>
+    {% else %}
+      <form method="post" action="{{ VOO }}/{{ collection }}/new" novalidate>
+        <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button">Add {{ "an" if kind == "objective" or kind == "outcome" else "a" }} {{ info.name if kind != "outcome" else "outcome" }}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if items | length %}
+<form method="post" action="{{ VOO }}/{{ collection }}/move" novalidate>
+  <table class="govuk-table dlp-voo-table">
+    <caption class="govuk-table__caption govuk-visually-hidden">{{ info.titlePlural }}</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">{{ info.title }}</th>
+        {% if kind == "outcome" %}
+          <th scope="col" class="govuk-table__header">Indicators</th>
+        {% else %}
+          <th scope="col" class="govuk-table__header">{{ "Delivered by" if kind == "priority" else "Priorities" }}</th>
+        {% endif %}
+        <th scope="col" class="govuk-table__header">Status</th>
+        <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Order</span></th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for item in items %}
+        <tr class="govuk-table__row" id="{{ item.id }}">
+          <td class="govuk-table__cell">
+            <a class="govuk-link govuk-!-font-weight-bold" href="{{ item.href }}">{{ item.label }}: {{ item.title or "Untitled" }}</a>
+            {% if item.text %}<p class="govuk-body-s govuk-!-margin-top-1 govuk-!-margin-bottom-1 dlp-voo-clamp">{{ item.text }}</p>{% endif %}
+            <span class="govuk-body-s dlp-miq-muted">
+              {% if item.assignee %}{{ item.assignee.name }}{% endif %}{% if item.openComments %} · {{ item.openComments }} open {{ "comment" if item.openComments == 1 else "comments" }}{% endif %}
+            </span>
+          </td>
+          {% if kind == "outcome" %}
+            <td class="govuk-table__cell govuk-body-s">
+              <ul class="govuk-list govuk-body-s govuk-!-margin-bottom-0">
+                {% for indicator in item.indicators %}
+                  <li>{{ indicator.name or "Untitled indicator" }} <span class="dlp-miq-muted">({{ indicator.kindText | lower }}{% if indicator.quantitative and indicator.targetShow %}, {{ indicator.baselineShow or "no baseline" }} to {{ indicator.targetShow }}{% endif %})</span></li>
+                {% else %}
+                  <li class="dlp-miq-muted">None yet</li>
+                {% endfor %}
+              </ul>
+            </td>
+          {% elif kind == "priority" %}
+            <td class="govuk-table__cell govuk-body-s">
+              {% for objective in item.deliveredBy %}{{ objective.label }}{% if not loop.last %}, {% endif %}{% else %}<span class="dlp-miq-muted">No objectives</span>{% endfor %}
+            </td>
+          {% else %}
+            <td class="govuk-table__cell govuk-body-s">
+              {% for priority in item.priorityLabels %}{{ priority.label }}{% if not loop.last %}, {% endif %}{% else %}<span class="dlp-miq-muted">None linked</span>{% endfor %}
+            </td>
+          {% endif %}
+          <td class="govuk-table__cell">{{ vooStatusTag(item.status) }}</td>
+          <td class="govuk-table__cell dlp-voo-order">
+            {% if not loop.first %}<button type="submit" name="_action" value="up:{{ item.id }}" class="dlp-ce-link-button">Move up<span class="govuk-visually-hidden">: {{ item.label }}</span></button>{% endif %}
+            {% if not loop.last %}<button type="submit" name="_action" value="down:{{ item.id }}" class="dlp-ce-link-button">Move down<span class="govuk-visually-hidden">: {{ item.label }}</span></button>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</form>
+{% else %}
+  <p class="govuk-body">There are no {{ info.plural }} yet.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,86 @@
+{#
+  The report as it would be published: the template's sections in order, with the outcomes as a
+  table and a progress bar each.
+#}
+{% extends "vision/partials/layout.html" %}
+{% from "vision/partials/macros.html" import vooProgressTag, vooProgressBar %}
+
+{% set pageName = year.name + " annual monitoring report" %}
+
+{% block main %}
+<a class="govuk-back-link" href="{{ VOO }}/monitoring/{{ report.id }}">Back to the {{ year.name }} report</a>
+
+{% if not submitted %}
+  <div class="dlp-voo-draft-banner">
+    <p class="govuk-body govuk-!-margin-bottom-0"><strong>Preview.</strong> This report hasn’t been sent yet.</p>
+  </div>
+{% endif %}
+
+<span class="govuk-caption-xl">{{ organisation }}</span>
+<h1 class="govuk-heading-xl">{{ planTitle }}: annual monitoring report {{ year.name }}</h1>
+<p class="govuk-body">Monitoring period: {{ date(year.from) }} to {{ date(year.to) }}.{% if submitted %} Sent to MHCLG {{ date(report.submittedAt) }}, reference {{ report.reference }}.{% endif %}</p>
+<p class="govuk-body"><button type="button" class="govuk-button govuk-button--secondary" data-module="govuk-button" data-dlp-print hidden>Print or save as PDF</button></p>
+
+<div class="dlp-voo-doc">
+  {% for section in sections %}
+    <section class="dlp-voo-doc__section" id="{{ section.id }}">
+      <h2 class="govuk-heading-l">{{ loop.index }}. {{ section.title }}</h2>
+      {% set data = report.sections[section.id] %}
+      {% if section.kind == "text" %}
+        {% if data.text %}<p class="govuk-body dlp-voo-prewrap">{{ data.text }}</p>{% else %}<p class="govuk-body">None.</p>{% endif %}
+
+      {% elif section.kind == "outcomes" %}
+        <p class="govuk-body">Progress towards each of the plan’s measurable outcomes. “On track” means the figure is at or beyond a straight line from the baseline to the target.</p>
+        {% for row in outcomeRows %}
+          <div class="dlp-voo-outcome-result">
+            <h3 class="govuk-heading-m govuk-!-margin-bottom-3">{{ row.ref }}: {{ row.outcome.title }}</h3>
+            {% for ind in row.indicators %}
+              {% set indicator = ind.indicator %}
+              <div class="dlp-voo-indicator-entry">
+                <h4 class="govuk-heading-s govuk-!-margin-bottom-2">{{ ind.ref }}: {{ indicator.name }} <span class="govuk-body-s dlp-miq-muted">({{ indicator.kindText | lower }})</span></h4>
+                {% if indicator.quantitative %}
+                  <dl class="dlp-voo-facts govuk-body-s">
+                    <div><dt>Baseline</dt><dd>{{ indicator.baselineShow }}</dd></div>
+                    <div><dt>{{ year.name }}</dt><dd><strong>{{ withUnit(ind.entry.value, indicator.unit) or "Not reported" }}</strong></dd></div>
+                    <div><dt>{{ ind.previousYear or "Last year" }}</dt><dd>{{ withUnit(ind.previous, indicator.unit) or "None" }}{% if ind.trend %} ({{ ind.trend | lower }}){% endif %}</dd></div>
+                    <div><dt>Target</dt><dd>{{ indicator.targetShow }}</dd></div>
+                    <div><dt>Progress</dt><dd>{{ vooProgressTag(ind.progress) }}</dd></div>
+                  </dl>
+                  {{ vooProgressBar(ind.progress, ind.ref) }}
+                  {% if ind.entry.commentary %}<p class="govuk-body govuk-!-margin-top-2">{{ ind.entry.commentary }}</p>{% endif %}
+                {% else %}
+                  <dl class="dlp-voo-facts govuk-body-s">
+                    <div><dt>Assessment</dt><dd>{{ vooProgressTag(ind.progress) }}</dd></div>
+                    <div><dt>{{ ind.previousYear or "Last year" }}</dt><dd>{{ ind.previous or "None" }}</dd></div>
+                  </dl>
+                  <p class="govuk-body dlp-voo-prewrap">{{ ind.entry.commentary or "Not reported." }}</p>
+                  <p class="govuk-body-s dlp-miq-muted">What success looks like: {{ indicator.targetShow }}</p>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+      {% else %}
+        <table class="govuk-table">
+          <caption class="govuk-table__caption govuk-visually-hidden">{{ section.title }}</caption>
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">Metric</th>
+              <th scope="col" class="govuk-table__header govuk-table__header--numeric">{{ year.name }}</th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            {% for metric in metricRows %}
+              <tr class="govuk-table__row">
+                <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ metric.code }}: {{ metric.name }}{% if metric.entry.commentary %}<span class="govuk-!-display-block govuk-body-s {{ '' if not metric.quantitative else 'dlp-miq-muted' }}">{{ metric.entry.commentary }}</span>{% endif %}</th>
+                <td class="govuk-table__cell govuk-table__cell--numeric">{% if metric.quantitative %}{{ withUnit(metric.entry.value, metric.unit) or "Not reported" }}{% else %}{{ metric.entry.rating or "Not reported" }}{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

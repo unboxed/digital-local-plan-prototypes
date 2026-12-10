@@ -1,0 +1,22 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = version.title %}
+
+{% block main %}
+<a class="govuk-back-link" href="{{ VOO }}/versions">Back to versions</a>
+
+<div class="dlp-voo-draft-banner dlp-voo-draft-banner--version">
+  <p class="govuk-body govuk-!-margin-bottom-1"><strong>{{ version.title }}</strong></p>
+  <p class="govuk-body-s govuk-!-margin-bottom-0">
+    {{ purpose.text }}. {{ "Shared" if version.purpose == "internal" else "Published" }} {{ date(version.at) }} by {{ version.by }}.
+    {% if version.closes %}The consultation {{ "closes" if version.closes >= state.today else "closed" }} on {{ date(version.closes) }}.{% endif %}
+    {% if version.note %}<br>{{ version.note }}{% endif %}
+  </p>
+</div>
+
+<span class="govuk-caption-xl">{{ planTitle }}</span>
+<h1 class="govuk-heading-xl">Vision, priorities, objectives and measurable outcomes</h1>
+
+{% set showStatus = false %}
+{% include "vision/partials/document-body.html" %}
+{% endblock %}

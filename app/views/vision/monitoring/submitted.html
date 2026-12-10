@@ -1,0 +1,23 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = year.name + " monitoring report sent" %}
+
+{% block main %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <div class="govuk-panel govuk-panel--confirmation">
+      <h1 class="govuk-panel__title">Monitoring report sent</h1>
+      <div class="govuk-panel__body">Your reference number<br><strong>{{ report.reference }}</strong></div>
+    </div>
+    <p class="govuk-body">The {{ year.name }} annual monitoring report and its data have been sent to MHCLG.</p>
+    <h2 class="govuk-heading-m">What happens next</h2>
+    <p class="govuk-body">MHCLG will add your figures to the national planning data. You should publish the report on your website.</p>
+    {{ appHandoff({ text: "There is no MHCLG service to receive the data yet. In this prototype, nothing has been sent anywhere." }) }}
+    <ul class="govuk-list">
+      <li><a class="govuk-link" href="{{ VOO }}/monitoring/{{ report.id }}/report">View the report</a></li>
+      <li><a class="govuk-link" href="{{ VOO }}/monitoring/{{ report.id }}/data.csv" download>Download the data (CSV)</a></li>
+      <li><a class="govuk-link" href="{{ VOO }}/monitoring">Back to annual monitoring reports</a></li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

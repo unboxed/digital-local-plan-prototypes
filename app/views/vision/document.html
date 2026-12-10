@@ -1,0 +1,21 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "Draft document: vision, objectives and outcomes" %}
+
+{% block main %}
+<div class="dlp-voo-draft-banner">
+  <p class="govuk-body govuk-!-margin-bottom-0">
+    <strong>Working draft</strong>, as at {{ today }}. This is everything as it stands now{% if notAgreed %}, including {{ notAgreed }} {{ "part" if notAgreed == 1 else "parts" }} not yet agreed{% endif %}.
+  </p>
+  <div class="govuk-button-group govuk-!-margin-bottom-0">
+    <a class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button" href="{{ VOO }}/publish">Publish or share this version</a>
+    <button type="button" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" data-dlp-print hidden>Print or save as PDF</button>
+  </div>
+</div>
+
+<span class="govuk-caption-xl">{{ planTitle }}</span>
+<h1 class="govuk-heading-xl">Vision, priorities, objectives and measurable outcomes</h1>
+
+{% set showStatus = true %}
+{% include "vision/partials/document-body.html" %}
+{% endblock %}

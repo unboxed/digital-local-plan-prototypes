@@ -1,0 +1,144 @@
+{#
+  The document itself: vision, priorities, objectives, measurable outcomes, how they fit
+  together, and the SWOT analysis as an appendix. Rendered from `doc` (vooDocument in routes.js),
+  which is built from the live state on the draft document page and from a version's snapshot on
+  a version page. `showStatus` adds each part's agreement status, for the working draft only.
+#}
+{% from "vision/partials/macros.html" import vooStatusTag %}
+
+<div class="dlp-voo-doc">
+  <nav class="dlp-voo-doc__contents" aria-label="Contents">
+    <h2 class="govuk-heading-s">Contents</h2>
+    <ol class="govuk-list govuk-list--number govuk-body-s">
+      <li><a class="govuk-link" href="#vision">Vision</a></li>
+      <li><a class="govuk-link" href="#priorities">Priorities</a></li>
+      <li><a class="govuk-link" href="#objectives">Objectives</a></li>
+      <li><a class="govuk-link" href="#outcomes">Measurable outcomes</a></li>
+      <li><a class="govuk-link" href="#golden-thread">How they fit together</a></li>
+      <li><a class="govuk-link" href="#swot">Appendix: SWOT analysis</a></li>
+    </ol>
+  </nav>
+
+  <section id="vision" class="dlp-voo-doc__section">
+    <h2 class="govuk-heading-l">1. Vision {% if showStatus %}{{ vooStatusTag(doc.visionStatus) }}{% endif %}</h2>
+    {% for paragraph in doc.vision %}
+      <p class="govuk-body-l dlp-voo-doc__vision">{{ paragraph }}</p>
+    {% else %}
+      <p class="govuk-body dlp-miq-muted">Not drafted yet.</p>
+    {% endfor %}
+  </section>
+
+  <section id="priorities" class="dlp-voo-doc__section">
+    <h2 class="govuk-heading-l">2. Priorities</h2>
+    {% for priority in doc.priorities %}
+      <h3 class="govuk-heading-m">{{ priority.label }}: {{ priority.title or "Untitled" }} {% if showStatus %}{{ vooStatusTag(priority.status) }}{% endif %}</h3>
+      <p class="govuk-body dlp-voo-prewrap">{{ priority.text }}</p>
+    {% else %}
+      <p class="govuk-body dlp-miq-muted">None yet.</p>
+    {% endfor %}
+  </section>
+
+  <section id="objectives" class="dlp-voo-doc__section">
+    <h2 class="govuk-heading-l">3. Objectives</h2>
+    {% for objective in doc.objectives %}
+      <h3 class="govuk-heading-m">{{ objective.label }}: {{ objective.title or "Untitled" }} {% if showStatus %}{{ vooStatusTag(objective.status) }}{% endif %}</h3>
+      <p class="govuk-body dlp-voo-prewrap">{{ objective.text }}</p>
+      {% if objective.priorityLabels | length %}
+        <p class="govuk-body-s dlp-miq-muted">Delivers {% for priority in objective.priorityLabels %}{{ priority.label }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+    {% else %}
+      <p class="govuk-body dlp-miq-muted">None yet.</p>
+    {% endfor %}
+  </section>
+
+  <section id="outcomes" class="dlp-voo-doc__section">
+    <h2 class="govuk-heading-l">4. Measurable outcomes</h2>
+    {% for outcome in doc.outcomes %}
+      <div class="dlp-voo-doc__outcome">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-2">{{ outcome.label }}: {{ outcome.title or "Untitled" }} {% if showStatus %}{{ vooStatusTag(outcome.status) }}{% endif %}</h3>
+        {% if outcome.text %}<p class="govuk-body">{{ outcome.text }}</p>{% endif %}
+        {% if outcome.indicators | length %}
+          <div class="dlp-voo-table-wrap">
+            <table class="govuk-table govuk-!-font-size-16">
+              <caption class="govuk-table__caption govuk-visually-hidden">How {{ outcome.label | lower }} will be measured</caption>
+              <thead class="govuk-table__head">
+                <tr class="govuk-table__row">
+                  <th scope="col" class="govuk-table__header">Indicator</th>
+                  <th scope="col" class="govuk-table__header">Baseline or starting point</th>
+                  <th scope="col" class="govuk-table__header">Target or what success looks like</th>
+                  <th scope="col" class="govuk-table__header">Evidence from</th>
+                </tr>
+              </thead>
+              <tbody class="govuk-table__body">
+                {% for indicator in outcome.indicators %}
+                  <tr class="govuk-table__row">
+                    <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">
+                      <strong>{{ indicator.name or "Untitled indicator" }}</strong>
+                      <span class="govuk-!-display-block dlp-miq-muted">{{ indicator.kindText }}</span>
+                      {% if not indicator.quantitative and indicator.assessment %}<span class="govuk-!-display-block govuk-!-margin-top-1">{{ indicator.assessment }}</span>{% endif %}
+                    </th>
+                    <td class="govuk-table__cell">{{ indicator.baselineShow or "Not set" }}{% if indicator.quantitative and indicator.baselineSource %}<span class="govuk-!-display-block dlp-miq-muted">({{ indicator.baselineSource }})</span>{% endif %}</td>
+                    <td class="govuk-table__cell">{{ indicator.targetShow or "Not set" }}</td>
+                    <td class="govuk-table__cell">
+                      {% if indicator.href %}<a class="govuk-link" href="{{ indicator.href }}" target="_blank" rel="noopener noreferrer">{{ indicator.dataSource or indicator.href }}<span class="govuk-visually-hidden"> (opens in a new tab)</span></a>{% else %}{{ indicator.dataSource or "Not set" }}{% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="govuk-body dlp-miq-muted">No indicators yet.</p>
+        {% endif %}
+        <p class="govuk-body-s dlp-miq-muted">
+          {% if outcome.objectiveLabels | length %}Measures {% for objective in outcome.objectiveLabels %}{{ objective.label }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+          {% if outcome.policyLinks | length %}Delivered by policies {% for policy in outcome.policyLinks %}<abbr title="{{ policy.title }}">{{ policy.ref }}</abbr>{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+        </p>
+      </div>
+    {% else %}
+      <p class="govuk-body dlp-miq-muted">None yet.</p>
+    {% endfor %}
+  </section>
+
+  <section id="golden-thread" class="dlp-voo-doc__section">
+    <h2 class="govuk-heading-l">5. How they fit together</h2>
+    <p class="govuk-body">Each priority, the objectives that deliver it and the outcomes that measure them.</p>
+    {% for thread in doc.threads %}
+      <div class="dlp-voo-thread">
+        <h3 class="govuk-heading-s govuk-!-margin-bottom-2">{{ thread.priority.label }}: {{ thread.priority.title or "Untitled" }}</h3>
+        <dl class="govuk-summary-list govuk-summary-list--no-border govuk-!-margin-bottom-0">
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key govuk-body-s">Objectives</dt>
+            <dd class="govuk-summary-list__value govuk-body-s">{% for objective in thread.objectives %}{{ objective.label }}: {{ objective.title }}{% if not loop.last %}<br>{% endif %}{% else %}<strong>None</strong>: no objective delivers this priority yet{% endfor %}</dd>
+          </div>
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key govuk-body-s">Outcomes</dt>
+            <dd class="govuk-summary-list__value govuk-body-s">{% for outcome in thread.outcomes %}{{ outcome.label }}: {{ outcome.title }}{% if not loop.last %}<br>{% endif %}{% else %}<strong>None</strong>: nothing measures this priority yet{% endfor %}</dd>
+          </div>
+        </dl>
+      </div>
+    {% else %}
+      <p class="govuk-body dlp-miq-muted">Add priorities to see how the parts fit together.</p>
+    {% endfor %}
+  </section>
+
+  <section id="swot" class="dlp-voo-doc__section">
+    <h2 class="govuk-heading-l">Appendix: SWOT analysis</h2>
+    <div class="dlp-voo-swot dlp-voo-swot--compact">
+      {% for quadrant in doc.swot %}
+        <div class="dlp-voo-swot__quadrant dlp-voo-swot__quadrant--{{ quadrant.id }}">
+          <h3 class="govuk-heading-s dlp-voo-swot__heading"><span class="dlp-voo-swot__letter" aria-hidden="true">{{ quadrant.letter }}</span> {{ quadrant.name }}</h3>
+          <ul class="govuk-list govuk-body-s">
+            {% for point in quadrant.points %}<li><strong>{{ point.id }}</strong> {{ point.text }}</li>{% else %}<li class="dlp-miq-muted">None</li>{% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+    {% for image in doc.swotImages %}
+      <figure class="dlp-voo-figure-image">
+        <img src="/plan/make/vision/swot/images/{{ image.id }}" alt="{{ image.alt }}">
+        {% if image.caption %}<figcaption class="govuk-body-s">{{ image.caption }}</figcaption>{% endif %}
+      </figure>
+    {% endfor %}
+  </section>
+</div>

@@ -103,6 +103,17 @@ const SECTIONS = [
         ]
       },
       {
+        title: 'Vision, objectives and outcomes',
+        description: 'Draft the plan’s vision, priorities, objectives and up to 10 measurable outcomes, consult on them, and monitor progress against the outcomes once the plan is adopted.',
+        prototypes: [
+          {
+            title: 'Vision, objectives and outcomes',
+            href: '/plan/make/vision',
+            description: 'Add a SWOT analysis as a source, draft the vision, priorities, objectives and measurable outcomes as a team with the SWOT, national policy, the London Plan and baseline data alongside, publish the whole thing as one document at any time, and after adoption prepare the annual monitoring report and send it to MHCLG as data.'
+          }
+        ]
+      },
+      {
         title: 'Gateways',
         description: 'Prepare for, submit to and complete Gateways 2 and 3, including creating the documents each needs.',
         prototypes: [

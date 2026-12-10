@@ -1,0 +1,86 @@
+{#
+  Shared pieces of Vision, objectives and outcomes.
+#}
+
+{# An item's agreement status: Draft (grey), Ready for review (light blue), Agreed (green). #}
+{% macro vooStatusTag(status) %}
+  {%- set colours = { draft: "grey", review: "light-blue", agreed: "green" } -%}
+  {%- set names = { draft: "Draft", review: "Ready for review", agreed: "Agreed" } -%}
+  <strong class="govuk-tag govuk-tag--{{ colours[status] or 'grey' }}">{{ names[status] or status }}</strong>
+{%- endmacro %}
+
+{# A task status in the standard words, as a tag. #}
+{% macro vooTaskTag(status) %}
+  {%- set colours = { "Not started": "grey", "In progress": "light-blue", "Completed": "green", "Submitted": "green" } -%}
+  <strong class="govuk-tag govuk-tag--{{ colours[status] or 'grey' }}">{{ status }}</strong>
+{%- endmacro %}
+
+{# Progress towards an outcome's target (vooProgress in routes.js). Never colour alone: the
+   status is always written out. #}
+{% macro vooProgressTag(progress) %}
+  {%- if progress -%}
+    <strong class="govuk-tag govuk-tag--{{ progress.colour }}">{{ progress.status }}</strong>
+  {%- else -%}
+    <span class="dlp-miq-muted">No figure yet</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro vooProgressBar(progress, label) %}
+  {% if progress %}
+    <div class="dlp-voo-bar" aria-hidden="true"><span class="dlp-voo-bar__fill dlp-voo-bar__fill--{{ progress.colour }}" style="width: {{ progress.percent }}%"></span></div>
+    <span class="govuk-body-s dlp-miq-muted">{{ progress.percent }}% of the way from the baseline to the target<span class="govuk-visually-hidden"> for {{ label }}</span></span>
+  {% endif %}
+{% endmacro %}
+
+{#
+  One source in the workspace's Sources tab: its heading, then each citable block with
+  "Insert reference". With JavaScript the reference goes in at the cursor (initInsertText);
+  without it, the button submits the workspace form (form="voo-form") and the server adds it to
+  the end, saving any typing first. For an outcome, a baseline figure can also be used as the
+  outcome's baseline.
+#}
+{% macro vooSource(source, params) %}
+  <h3 class="govuk-heading-m govuk-!-margin-bottom-2">{{ source.name }}</h3>
+  {% if source.section %}<p class="govuk-body-s dlp-miq-muted">{{ source.section }}</p>{% endif %}
+  {% if source.href %}<p class="govuk-body-s"><a class="govuk-link" href="{{ source.href }}">{{ source.hrefText }}</a></p>{% endif %}
+  {% for image in source.images %}
+    <figure class="dlp-voo-figure-image">
+      <img src="/plan/make/vision/swot/images/{{ image.id }}" alt="{{ image.alt }}">
+      {% if image.caption %}<figcaption class="govuk-body-s">{{ image.caption }}</figcaption>{% endif %}
+    </figure>
+  {% endfor %}
+  {% for block in source.blocks %}
+    {% if block.heading %}
+      <h4 class="govuk-heading-s dlp-voo-source__heading">{{ block.heading }}</h4>
+    {% else %}
+      {% set anchor = "ref-" + source.id + "-" + (block.label | replace(r/[^A-Za-z0-9]+/g, "-")) %}
+      <div class="dlp-voo-source__block" id="{{ anchor }}">
+        <p class="govuk-body-s govuk-!-margin-bottom-1">
+          <strong>{{ block.label }}</strong>
+          {% if block.label != block.ref and block.ref %}<span class="dlp-miq-muted">({{ block.ref }})</span>{% endif %}
+        </p>
+        {% if block.text %}<p class="govuk-body-s govuk-!-margin-bottom-1">{{ block.text }}</p>{% endif %}
+        {% if params.editable %}
+          <div class="dlp-voo-source__actions">
+            <button type="submit" form="voo-form" name="_action" value="insert:{{ block.cite }}"
+                    class="dlp-ce-link-button"
+                    data-dlp-insert-text="({{ block.cite }})" data-dlp-insert-target="#voo-text">
+              Insert reference<span class="govuk-visually-hidden"> to {{ block.cite }}</span>
+            </button>
+            {% if params.baseline and block.value %}
+              <button type="submit" form="voo-form" name="_action" value="baseline:{{ block.ref }}" class="dlp-ce-link-button">
+                Use as baseline<span class="govuk-visually-hidden">: {{ block.label }}</span>
+              </button>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="govuk-body dlp-miq-muted">{{ source.empty or "Nothing to show." }}</p>
+  {% endfor %}
+  {% if source.caveat %}<p class="govuk-body-s dlp-miq-muted"><em>{{ source.caveat }}</em></p>{% endif %}
+  {% if source.url %}
+    <p class="govuk-body-s"><a class="govuk-link" href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.urlText or "Read the full document" }}<span class="govuk-visually-hidden"> (opens in a new tab)</span></a></p>
+  {% endif %}
+{% endmacro %}

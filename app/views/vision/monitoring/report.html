@@ -1,0 +1,45 @@
+{% extends "vision/partials/layout.html" %}
+{% from "vision/partials/macros.html" import vooTaskTag %}
+
+{% set pageName = year.name + " annual monitoring report" %}
+
+{% block main %}
+<a class="govuk-back-link" href="{{ VOO }}/monitoring">Back to annual monitoring reports</a>
+<span class="govuk-caption-l">{{ planTitle }}</span>
+<h1 class="govuk-heading-l">{{ year.name }} annual monitoring report</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <p class="govuk-body">
+      1 April {{ year.from | truncate(4, true, "") }} to 31 March {{ year.to | truncate(4, true, "") }}.
+      Due by {{ date(year.due) }}.
+      {% if report.createdBy %}Started {{ date(report.createdAt) }} by {{ report.createdBy }}.{% endif %}
+    </p>
+    {% if submitted %}
+      <div class="govuk-inset-text">Sent to MHCLG on {{ date(report.submittedAt) }} by {{ report.submittedBy }}, reference {{ report.reference }}. It can no longer be changed.</div>
+    {% endif %}
+
+    {% set completed = sections | selectattr("status", "equalto", "Completed") | list | length %}
+    <p class="govuk-body">You have completed {{ completed }} of {{ sections | length }} sections.</p>
+
+    <ul class="govuk-task-list">
+      {% for section in sections %}
+        <li class="govuk-task-list__item govuk-task-list__item--with-link">
+          <div class="govuk-task-list__name-and-hint">
+            <a class="govuk-link govuk-task-list__link" href="{{ section.href }}" aria-describedby="section-{{ section.id }}-status">{{ loop.index }}. {{ section.title }}</a>
+            <div class="govuk-task-list__hint">{{ section.hint }}</div>
+          </div>
+          <div class="govuk-task-list__status" id="section-{{ section.id }}-status">{{ vooTaskTag(section.status) }}</div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="govuk-button-group">
+      {% if not submitted %}
+        <a class="govuk-button" data-module="govuk-button" href="{{ VOO }}/monitoring/{{ report.id }}/check">Check and submit</a>
+      {% endif %}
+      <a class="govuk-link" href="{{ VOO }}/monitoring/{{ report.id }}/report">Preview the report</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

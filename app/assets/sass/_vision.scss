@@ -1,0 +1,314 @@
+// Vision, objectives and outcomes (app/views/vision). The workspace reuses Policy drafting's
+// split pane (.dlp-pd-split, .dlp-pw2-pane) and the commissioned evidence comment cards.
+
+.dlp-voo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: govuk-spacing(1) govuk-spacing(3);
+}
+
+.dlp-voo-prewrap {
+  white-space: pre-wrap;
+}
+
+// The draft box keeps paragraphs readable as the pane is resized.
+.dlp-voo-text {
+  min-height: 12em;
+}
+
+.dlp-voo-inserted:empty {
+  display: none;
+}
+
+.dlp-voo-refs {
+  margin-bottom: govuk-spacing(4);
+  padding: govuk-spacing(2) govuk-spacing(3);
+  border-left: 4px solid $dlp-border-grey;
+  background: $dlp-panel-background;
+}
+
+.dlp-voo-measure {
+  margin-bottom: govuk-spacing(4);
+  padding: govuk-spacing(3);
+  border: 1px solid $dlp-border-grey;
+}
+
+.dlp-voo-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 govuk-spacing(4);
+  align-items: flex-start;
+}
+
+.dlp-voo-grow {
+  flex: 1 1 16em;
+}
+
+.dlp-voo-policies {
+  max-height: 20em;
+  overflow-y: auto;
+}
+
+.dlp-voo-remove {
+  color: govuk-colour("red");
+}
+
+// Sources in the right-hand pane.
+.dlp-voo-source__heading {
+  margin-top: govuk-spacing(4);
+  margin-bottom: govuk-spacing(2);
+}
+
+.dlp-voo-source__block {
+  margin-bottom: govuk-spacing(3);
+  padding-bottom: govuk-spacing(2);
+  border-bottom: 1px solid $dlp-border-grey;
+
+  &:target {
+    outline: 3px solid $govuk-focus-colour;
+    outline-offset: 2px;
+  }
+}
+
+.dlp-voo-source__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(3);
+}
+
+.dlp-voo-activity li {
+  padding-bottom: govuk-spacing(2);
+  border-bottom: 1px solid $dlp-border-grey;
+}
+
+// SWOT: four quadrants. Each has a letter and a heading as well as a colour.
+.dlp-voo-swot {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: govuk-spacing(4);
+  margin-bottom: govuk-spacing(6);
+
+  @include govuk-media-query($from: tablet) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.dlp-voo-swot__quadrant {
+  padding: govuk-spacing(3);
+  border-top: 5px solid $dlp-border-grey;
+  background: $dlp-panel-background;
+}
+
+.dlp-voo-swot__quadrant--strengths { border-top-color: govuk-colour("green"); }
+.dlp-voo-swot__quadrant--weaknesses { border-top-color: govuk-colour("red"); }
+.dlp-voo-swot__quadrant--opportunities { border-top-color: govuk-colour("blue"); }
+.dlp-voo-swot__quadrant--threats { border-top-color: govuk-colour("orange"); }
+
+.dlp-voo-swot__heading {
+  display: flex;
+  align-items: center;
+  gap: govuk-spacing(2);
+}
+
+.dlp-voo-swot__letter {
+  @include govuk-font($size: 19, $weight: bold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6em;
+  height: 1.6em;
+  color: govuk-colour("white");
+  background: govuk-colour("black");
+}
+
+.dlp-voo-swot__list {
+  margin: 0 0 govuk-spacing(4);
+  padding: 0;
+  list-style: none;
+}
+
+.dlp-voo-swot__point {
+  display: grid;
+  grid-template-columns: 2.5em 1fr;
+  gap: govuk-spacing(2);
+  padding: govuk-spacing(2) 0;
+  border-bottom: 1px solid $dlp-border-grey;
+}
+
+.dlp-voo-swot__ref {
+  @include govuk-font($size: 16, $weight: bold);
+}
+
+.dlp-voo-swot--compact .dlp-voo-swot__quadrant {
+  padding: govuk-spacing(2) govuk-spacing(3);
+}
+
+// Lists of priorities, objectives and outcomes.
+.dlp-voo-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dlp-voo-order {
+  white-space: nowrap;
+
+  .dlp-ce-link-button {
+    display: block;
+    margin-bottom: govuk-spacing(1);
+  }
+}
+
+// The document.
+.dlp-voo-draft-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: govuk-spacing(3);
+  margin-bottom: govuk-spacing(6);
+  padding: govuk-spacing(3);
+  border-left: 5px solid govuk-colour("yellow");
+  background: govuk-colour("yellow", $variant: "tint-95");
+}
+
+.dlp-voo-draft-banner--version {
+  display: block;
+  border-left-color: govuk-colour("blue");
+  background: govuk-colour("blue", $variant: "tint-95");
+}
+
+.dlp-voo-doc {
+  max-width: 50em;
+}
+
+.dlp-voo-doc__contents {
+  margin-bottom: govuk-spacing(6);
+  padding: govuk-spacing(3);
+  border: 1px solid $dlp-border-grey;
+}
+
+.dlp-voo-doc__section {
+  margin-bottom: govuk-spacing(8);
+  scroll-margin-top: govuk-spacing(4);
+
+  .govuk-tag {
+    vertical-align: middle;
+  }
+}
+
+.dlp-voo-doc__vision {
+  white-space: pre-wrap;
+}
+
+.dlp-voo-thread {
+  margin-bottom: govuk-spacing(4);
+  padding: govuk-spacing(3);
+  border-left: 4px solid $dlp-border-grey;
+}
+
+.dlp-voo-table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+// Monitoring.
+.dlp-voo-figure-card,
+.dlp-voo-outcome-result {
+  margin-bottom: govuk-spacing(6);
+  padding-bottom: govuk-spacing(4);
+  border-bottom: 1px solid $dlp-border-grey;
+}
+
+.dlp-voo-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(2) govuk-spacing(6);
+  margin: 0 0 govuk-spacing(3);
+
+  dt {
+    color: $dlp-muted-text;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.dlp-voo-bar {
+  max-width: 30em;
+  height: govuk-spacing(3);
+  margin-bottom: govuk-spacing(1);
+  border: 1px solid govuk-colour("black");
+  background: govuk-colour("white");
+}
+
+.dlp-voo-bar__fill {
+  display: block;
+  height: 100%;
+  background: govuk-colour("black");
+}
+
+.dlp-voo-bar__fill--green { background: govuk-colour("green"); }
+.dlp-voo-bar__fill--yellow { background: govuk-colour("yellow"); }
+.dlp-voo-bar__fill--red { background: govuk-colour("red"); }
+
+@media print {
+  .app-sidebar-layout__sidebar,
+  .dlp-voo-draft-banner .govuk-button-group,
+  .govuk-back-link {
+    display: none !important;
+  }
+}
+
+// Images with the SWOT analysis.
+.dlp-voo-figure-image {
+  margin: 0 0 govuk-spacing(4);
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-bottom: govuk-spacing(1);
+    border: 1px solid $dlp-border-grey;
+  }
+}
+
+.dlp-voo-indicators {
+  margin-bottom: govuk-spacing(4);
+}
+
+.dlp-voo-indicator-entry {
+  margin-bottom: govuk-spacing(4);
+  padding-left: govuk-spacing(3);
+  border-left: 4px solid $dlp-border-grey;
+}
+
+.dlp-voo-facts--stacked {
+  display: block;
+
+  div {
+    margin-bottom: govuk-spacing(2);
+  }
+}
+
+.dlp-voo-doc__outcome {
+  margin-bottom: govuk-spacing(6);
+}
+
+.dlp-voo-invite {
+  margin-left: auto;
+}
+
+// Submit monitoring data: the timetable tool's table, with a heading row per group.
+.dlp-voo-data__group .govuk-table__header {
+  padding-top: govuk-spacing(4);
+  background: $dlp-panel-background;
+  padding-left: govuk-spacing(2);
+}
+
+.dlp-voo-data__na .govuk-table__cell {
+  color: $dlp-muted-text;
+}

@@ -1,0 +1,174 @@
+{#
+  Submit monitoring data: one table per monitoring year, after Create timetable's milestones
+  table. Standardised metrics (Table 3 of the plan-making reforms consultation), then the plan's
+  measurable outcomes and their indicators, then the authority's own metrics; each row has Add or
+  Change. The figures are the same ones the year's annual monitoring report uses.
+#}
+{% extends "vision/partials/layout.html" %}
+{% from "consultations/managing-responses/partials/macros.html" import crTabs %}
+{% from "vision/partials/macros.html" import vooTaskTag %}
+
+{% set pageName = "Submit monitoring data " + year.name %}
+
+{% macro valueCell(row) %}
+  {% if not row.applies %}
+    <span class="govuk-hint">Not required</span>
+  {% elif row.quantitative %}
+    {% if row.entry.value !== "" and row.entry.value !== undefined %}<strong>{{ withUnit(row.entry.value, row.unit) }}</strong>{% else %}<span class="govuk-hint">Not entered</span>{% endif %}
+  {% else %}
+    {% if row.entry.rating %}<strong>{{ row.entry.rating }}</strong><span class="govuk-!-display-block govuk-hint">Narrative</span>{% else %}<span class="govuk-hint">Not entered</span>{% endif %}
+  {% endif %}
+{% endmacro %}
+
+{% macro actionCell(row) %}
+  {% if row.applies and not locked %}
+    <a class="govuk-link" href="{{ base }}/{{ 'extra/' + row.extra.id if row.extra else 'rows/' + row.key }}">{{ "Change" if row.done else "Add" }}<span class="govuk-visually-hidden"> {{ row.code }} {{ row.name }}</span></a>
+  {% endif %}
+{% endmacro %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}</span>
+<div class="dlp-tt-title-row">
+  <h1 class="govuk-heading-l govuk-!-margin-bottom-0">Enter your monitoring data</h1>
+  {% if report %}{{ vooTaskTag("Submitted" if locked else ("Completed" if entered == total else "In progress")) }}{% endif %}
+</div>
+<p class="govuk-body govuk-hint">
+  Each year, report the standardised metrics every authority reports, and progress on your plan’s
+  measurable outcomes. You can add metrics of your own.
+</p>
+
+{{ crTabs("Monitoring years", years) }}
+
+<p class="govuk-body"><strong>{{ year.name }}</strong>: {{ period }}.</p>
+
+{% if not adopted %}
+  <div class="govuk-inset-text">You can enter monitoring data once the plan is adopted.</div>
+  {{ appHandoff({ text: "To try it, jump forward to June 2030, after the plan was adopted with ten agreed outcomes. This replaces what you have drafted with the example.", action: VOO + "/reset", fields: { _stage: "adopted" }, buttonText: "Switch to after adoption" }) }}
+{% elif not report %}
+  <p class="govuk-body">You haven’t started the {{ year.name }} data yet. It starts with figures already held in planning data filled in.</p>
+  <form method="post" action="{{ VOO }}/monitoring/new" novalidate>
+    <input type="hidden" name="_year" value="{{ year.id }}">
+    <input type="hidden" name="_then" value="data">
+    <button type="submit" class="govuk-button" data-module="govuk-button">Start {{ year.name }} monitoring data</button>
+  </form>
+{% else %}
+
+  {% if locked %}
+    <div class="govuk-inset-text">Submitted with the annual monitoring report on {{ date(report.submittedAt) }}, reference {{ report.reference }}. It can no longer be changed.</div>
+  {% else %}
+    <div class="dlp-tt-duration govuk-body-s govuk-!-font-weight-bold">You have entered {{ entered }} of {{ total }} values</div>
+  {% endif %}
+
+  <h2 class="govuk-heading-m govuk-!-margin-top-6">Standardised metrics</h2>
+  <p class="govuk-body govuk-hint">
+    From Table 3 of the <a class="govuk-link" href="{{ metricsSourceUrl }}">plan-making reforms consultation</a>.
+    They are proposed, not yet prescribed. Minerals and waste metrics are only for plans with minerals and waste policies.
+  </p>
+  <table class="govuk-table dlp-voo-data">
+    <caption class="govuk-table__caption govuk-visually-hidden">Standardised metrics, {{ year.name }}</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Metric</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Value</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Detail</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header dlp-tt-table__action">Action</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in metricRows %}
+        {% if loop.first or row.category != metricRows[loop.index0 - 1].category %}
+          <tr class="govuk-table__row dlp-voo-data__group">
+            <th scope="colgroup" colspan="4" class="govuk-table__header">{{ row.category }}</th>
+          </tr>
+        {% endif %}
+        <tr class="govuk-table__row {%- if not row.applies %} dlp-voo-data__na{% endif %}" id="{{ row.key }}">
+          <td class="govuk-table__cell"><span class="govuk-!-font-weight-bold">{{ row.code }}</span> {{ row.name }}</td>
+          <td class="govuk-table__cell">{{ valueCell(row) }}</td>
+          <td class="govuk-table__cell govuk-hint govuk-body-s">
+            {% if not row.applies %}The plan has no minerals and waste policies
+            {% elif row.related | length %}Also measures {{ row.related | join("; ") }}
+            {% elif row.entry.fromData %}From planning data
+            {% elif not row.quantitative %}Rating and narrative{% endif %}
+          </td>
+          <td class="govuk-table__cell">{{ actionCell(row) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="govuk-heading-m govuk-!-margin-top-6">Measurable outcomes</h2>
+  <p class="govuk-body govuk-hint">Your plan’s {{ state.outcomes | length }} measurable outcomes and the indicators for each. Some are related to a standardised metric.</p>
+  <table class="govuk-table dlp-voo-data">
+    <caption class="govuk-table__caption govuk-visually-hidden">Measurable outcomes, {{ year.name }}</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Indicator</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Value</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Detail</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header dlp-tt-table__action">Action</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in outcomeRows %}
+        {% if row.first %}
+          <tr class="govuk-table__row dlp-voo-data__group">
+            <th scope="colgroup" colspan="4" class="govuk-table__header">{{ row.outcome.label }}: {{ row.outcome.outcome.title }}</th>
+          </tr>
+        {% endif %}
+        <tr class="govuk-table__row" id="{{ row.key }}">
+          <td class="govuk-table__cell"><span class="govuk-!-font-weight-bold">{{ row.code }}</span> {{ row.name }}{% if not row.quantitative %} <span class="govuk-hint">(qualitative)</span>{% endif %}</td>
+          <td class="govuk-table__cell">{{ valueCell(row) }}</td>
+          <td class="govuk-table__cell govuk-hint govuk-body-s">
+            {% if row.quantitative %}Target {{ row.indicator.targetShow or "not set" }}{% else %}{{ row.indicator.targetShow | truncate(80) }}{% endif %}
+            {% if row.related | length %}<span class="govuk-!-display-block">Related to {{ row.related[0] }}</span>{% endif %}
+          </td>
+          <td class="govuk-table__cell">{{ actionCell(row) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="govuk-heading-m govuk-!-margin-top-6">Your own metrics</h2>
+  <p class="govuk-body govuk-hint">Anything else that matters locally. These are sent with the rest of the data.</p>
+  {% if extraRows | length %}
+    <table class="govuk-table dlp-voo-data">
+      <caption class="govuk-table__caption govuk-visually-hidden">Your own metrics, {{ year.name }}</caption>
+      <thead class="govuk-table__head">
+        <tr class="govuk-table__row">
+          <th scope="col" class="govuk-table__header dlp-tt-table__header">Metric</th>
+          <th scope="col" class="govuk-table__header dlp-tt-table__header">Value</th>
+          <th scope="col" class="govuk-table__header dlp-tt-table__header">Detail</th>
+          <th scope="col" class="govuk-table__header dlp-tt-table__header dlp-tt-table__action">Action</th>
+        </tr>
+      </thead>
+      <tbody class="govuk-table__body">
+        {% for row in extraRows %}
+          <tr class="govuk-table__row dlp-tt-extra" id="extra-{{ row.extra.id }}">
+            <td class="govuk-table__cell"><span class="govuk-!-font-weight-bold">{{ row.code }}</span> {{ row.name }}</td>
+            <td class="govuk-table__cell">{{ valueCell(row) }}</td>
+            <td class="govuk-table__cell govuk-hint govuk-body-s">{{ row.extra.notes | truncate(80) }}</td>
+            <td class="govuk-table__cell">{{ actionCell(row) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if not locked %}
+    {{ govukButton({ text: "Add a metric", href: base + "/add", classes: "govuk-button--secondary" }) }}
+  {% endif %}
+
+  <div class="govuk-!-margin-bottom-6 dlp-tt-export">
+    <h2 class="govuk-heading-m govuk-!-margin-bottom-2">Export data</h2>
+    {# As in Create timetable: the link opens Check and Provide in a new tab while this tab
+       downloads the export (data-dlp-export-download). Without JavaScript, the download link below
+       still works. #}
+    <a class="govuk-link govuk-body-m" href="{{ checkAndProvideUrl }}" target="_blank" rel="noopener noreferrer"
+       data-dlp-export-download="{{ base }}/export.zip">Export and open Check and Provide service<span class="govuk-visually-hidden"> (opens in a new tab)</span></a>
+    <p class="govuk-body govuk-hint govuk-!-margin-top-2">This will export your monitoring data as a CSV and open the Check and Provide service in a new tab, where you can upload your CSV.</p>
+    <p class="govuk-body govuk-hint">The data format is illustrative: there is no published data standard for monitoring yet. Minerals and waste metrics that aren’t required are left out.</p>
+    <p class="govuk-body-s govuk-!-margin-bottom-0"><a class="govuk-link" href="{{ base }}/export.zip" download>Download the CSV files only</a></p>
+  </div>
+
+  <p class="govuk-body">The same figures are used in the <a class="govuk-link" href="{{ VOO }}/monitoring/{{ year.id }}">{{ year.name }} annual monitoring report</a>.</p>
+{% endif %}
+{% endblock %}

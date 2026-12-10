@@ -1,0 +1,70 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = "Vision, objectives and outcomes" %}
+
+{% set startIcon %}<svg class="govuk-button__start-icon" xmlns="http://www.w3.org/2000/svg" width="17.5" height="19" viewBox="0 0 33 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0h13l20 20-20 20H0l20-20z"/></svg>{% endset %}
+
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <a class="govuk-back-link" href="/plan/make">Back to Make your plan</a>
+
+    <h1 class="govuk-heading-xl">Vision, objectives and outcomes</h1>
+
+    <p class="govuk-body">
+      Every local plan must set out a vision for how the area will change, and
+      <a class="govuk-link" href="https://www.legislation.gov.uk/uksi/2026/186/regulation/11/made">no more than ten measurable outcomes</a>
+      to monitor progress towards it. Most plans also set out priorities and objectives that link the two.
+    </p>
+
+    <p class="govuk-body">In this prototype the policy team:</p>
+    <ul class="govuk-list govuk-list--bullet">
+      <li>adds its SWOT analysis, which then becomes a source it can reference</li>
+      <li>drafts the vision, priorities, objectives and outcomes, with the SWOT, national policy, the London Plan, baseline data and consultation responses alongside</li>
+      <li>comments on, reviews and agrees each part, in any order, and as often as it needs to</li>
+      <li>views the whole thing as one draft document, and publishes or shares a version of it, for example for consultation</li>
+      <li>once the plan is adopted, prepares the annual monitoring report from a template and the plan’s outcomes, and sends it to MHCLG as data</li>
+    </ul>
+
+    <p class="govuk-body">
+      You are a policy officer, Priya Shah, at the City of London Corporation, working on the
+      City Plan 2040 with the rest of the policy team. All the content is invented for the prototype,
+      apart from the references to national policy and the London Plan.
+    </p>
+
+    <hr class="govuk-section-break govuk-section-break--visible govuk-section-break--m" />
+
+    {# Each start resets the prototype's data, so it POSTs. #}
+    <form method="post" action="/plan/make/vision/reset" novalidate>
+
+      <h2 class="govuk-heading-m">Drafting, with examples</h2>
+      <p class="govuk-body">
+        December 2026. The draft vision and outcomes have been consulted on with the proposed plan
+        content and evidence, and the team is revising them before Gateway 2.
+      </p>
+      <button type="submit" name="_stage" value="drafting" class="govuk-button govuk-button--start" data-module="govuk-button">
+        Start with examples {{ startIcon | safe }}
+      </button>
+
+      <h2 class="govuk-heading-m">Drafting, from a blank start</h2>
+      <p class="govuk-body">Nothing written yet, so you can try adding the SWOT analysis and drafting each part yourself.</p>
+      <button type="submit" name="_stage" value="blank" class="govuk-button govuk-button--secondary" data-module="govuk-button">
+        Start from blank
+      </button>
+
+      <h2 class="govuk-heading-m">After adoption: annual monitoring</h2>
+      <p class="govuk-body">
+        June 2030. The plan was adopted in October 2028 with ten measurable outcomes. Prepare the
+        2029/30 annual monitoring report and send it to MHCLG.
+      </p>
+      <button type="submit" name="_stage" value="adopted" class="govuk-button govuk-button--secondary" data-module="govuk-button">
+        Start after adoption
+      </button>
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}
