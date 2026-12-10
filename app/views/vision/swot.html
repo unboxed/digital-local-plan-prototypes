@@ -1,0 +1,135 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "SWOT analysis" %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}</span>
+<h1 class="govuk-heading-l">SWOT analysis</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <p class="govuk-body">
+      Add the strengths, weaknesses, opportunities and threats from your analysis. You do the
+      analysis outside the service, drawing on your
+      <a class="govuk-link" href="{{ baseliningUrl }}">baseline information</a>, and record what
+      it found here.
+    </p>
+    <div class="govuk-inset-text">
+      The SWOT analysis is a source, like evidence. While you draft the vision, priorities,
+      objectives and outcomes it sits alongside, and each point can be referenced, for example
+      &ldquo;(SWOT analysis, W2)&rdquo;. If you change a point, everything that references it
+      refers to the new wording.
+    </div>
+    {% if state.swot.updatedAt %}
+      <p class="govuk-body-s dlp-miq-muted">Last updated {{ date(state.swot.updatedAt) }} by {{ state.swot.updatedBy }}</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="dlp-voo-swot">
+  {% for quadrant in quadrants %}
+    {% set errorId = "text-" + quadrant.id %}
+    <section class="dlp-voo-swot__quadrant dlp-voo-swot__quadrant--{{ quadrant.id }}" id="{{ quadrant.id }}" aria-labelledby="{{ quadrant.id }}-heading">
+      <h2 class="govuk-heading-m dlp-voo-swot__heading" id="{{ quadrant.id }}-heading">
+        <span class="dlp-voo-swot__letter" aria-hidden="true">{{ quadrant.letter }}</span>
+        {{ quadrant.name }}
+      </h2>
+      {% if quadrant.points | length %}
+        <ol class="dlp-voo-swot__list">
+          {% for point in quadrant.points %}
+            <li class="dlp-voo-swot__point" id="point-{{ point.id }}">
+              <span class="dlp-voo-swot__ref">{{ point.id }}</span>
+              <div>
+                <p class="govuk-body govuk-!-margin-bottom-1">{{ point.text }}</p>
+                <p class="govuk-body-s govuk-!-margin-bottom-0">
+                  {% if point.citedBy | length %}
+                    <span class="dlp-miq-muted">Referenced in</span>
+                    {% for ref in point.citedBy %}<a class="govuk-link" href="{{ ref.href }}">{{ ref.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+                  {% else %}
+                    <span class="dlp-miq-muted">Not referenced yet.</span>
+                  {% endif %}
+                  <a class="govuk-link govuk-!-margin-left-1" href="{{ VOO }}/swot/{{ point.id }}">Change<span class="govuk-visually-hidden"> {{ quadrant.singular }} {{ point.id }}</span></a>
+                </p>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="govuk-body dlp-miq-muted">No {{ quadrant.name | lower }} yet.</p>
+      {% endif %}
+
+      <form method="post" action="{{ VOO }}/swot" novalidate>
+        <div class="govuk-form-group govuk-!-margin-bottom-3 {%- if errors[errorId] %} govuk-form-group--error{% endif %}">
+          <label class="govuk-label govuk-label--s" for="{{ errorId }}">Add a {{ quadrant.singular }}</label>
+          {% if errors[errorId] %}<p id="{{ errorId }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[errorId] }}</p>{% endif %}
+          <textarea class="govuk-textarea {%- if errors[errorId] %} govuk-textarea--error{% endif %}" id="{{ errorId }}" name="_text-{{ quadrant.id }}" rows="2" {%- if errors[errorId] %} aria-describedby="{{ errorId }}-error"{% endif %}></textarea>
+        </div>
+        <button type="submit" name="_action" value="add:{{ quadrant.id }}" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">
+          Add {{ quadrant.singular }}
+        </button>
+      </form>
+    </section>
+  {% endfor %}
+</div>
+
+<section id="about" aria-labelledby="about-heading">
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <h2 class="govuk-heading-m" id="about-heading">About this analysis</h2>
+    <form method="post" action="{{ VOO }}/swot" novalidate>
+      <div class="govuk-form-group">
+        <label class="govuk-label govuk-label--s" for="swot-intro">Note (optional)</label>
+        <div class="govuk-hint" id="swot-intro-hint">When and how it was done, and what it drew on. This shows above the SWOT wherever it’s a source.</div>
+        <textarea class="govuk-textarea" id="swot-intro" name="_intro" rows="3" aria-describedby="swot-intro-hint">{{ state.swot.intro }}</textarea>
+      </div>
+      <button type="submit" name="_action" value="intro" class="govuk-button govuk-button--secondary" data-module="govuk-button">Save note</button>
+    </form>
+
+    <h3 class="govuk-heading-s">Images</h3>
+    {% if state.swot.images | length %}
+      {% for image in state.swot.images %}
+        <figure class="dlp-voo-figure-image">
+          <img src="{{ VOO }}/swot/images/{{ image.id }}" alt="{{ image.alt }}">
+          <figcaption class="govuk-body-s">
+            {% if image.caption %}<strong>{{ image.caption }}</strong><br>{% endif %}
+            <span class="dlp-miq-muted">{{ image.name }}, added {{ date(image.at) }} by {{ image.by }}</span>
+          </figcaption>
+          <form method="post" action="{{ VOO }}/swot/images/{{ image.id }}/remove" novalidate>
+            <button type="submit" class="dlp-ce-link-button">Remove image<span class="govuk-visually-hidden">: {{ image.caption or image.name }}</span></button>
+          </form>
+        </figure>
+      {% endfor %}
+    {% else %}
+      <p class="govuk-body">No images yet. You could add a photo of the workshop’s SWOT, or a diagram or map that explains it.</p>
+    {% endif %}
+
+    {# An ordinary multipart form, so it works without JavaScript (vooReadMultipart). #}
+    <form method="post" action="{{ VOO }}/swot/images" enctype="multipart/form-data" novalidate>
+      <div class="govuk-form-group {%- if errors.image %} govuk-form-group--error{% endif %}">
+        <label class="govuk-label govuk-label--s" for="image">Upload an image</label>
+        <div class="govuk-hint" id="image-hint">A PNG, JPG, GIF or WebP, smaller than 5MB</div>
+        {% if errors.image %}<p id="image-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.image }}</p>{% endif %}
+        <input class="govuk-file-upload {%- if errors.image %} govuk-file-upload--error{% endif %}" id="image" name="_image" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="image-hint{% if errors.image %} image-error{% endif %}">
+      </div>
+      <div class="govuk-form-group {%- if errors.alt %} govuk-form-group--error{% endif %}">
+        <label class="govuk-label govuk-label--s" for="alt">Describe the image</label>
+        <div class="govuk-hint" id="alt-hint">For people who can’t see it. Say what it shows that matters, for example “Photo of the SWOT grid from the team’s workshop, with sticky notes under each heading”.</div>
+        {% if errors.alt %}<p id="alt-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.alt }}</p>{% endif %}
+        <textarea class="govuk-textarea {%- if errors.alt %} govuk-textarea--error{% endif %}" id="alt" name="_alt" rows="2" aria-describedby="alt-hint{% if errors.alt %} alt-error{% endif %}">{{ imageDraft.alt }}</textarea>
+      </div>
+      <div class="govuk-form-group">
+        <label class="govuk-label govuk-label--s" for="caption">Caption (optional)</label>
+        <div class="govuk-hint" id="caption-hint">Shown under the image, for example “Figure 1: SWOT workshop, 4 November 2025”</div>
+        <input class="govuk-input" id="caption" name="_caption" type="text" value="{{ imageDraft.caption }}" aria-describedby="caption-hint">
+      </div>
+      <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button">Upload image</button>
+    </form>
+
+    <p class="govuk-body">
+      The GOV.UK guidance on <a class="govuk-link" href="{{ visionGuidanceUrl }}">preparing a local plan vision</a>
+      says a SWOT analysis should identify the factors likely to have the greatest impact on the direction of growth.
+    </p>
+  </div>
+</div>
+</section>
+{% endblock %}

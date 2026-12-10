@@ -1,0 +1,92 @@
+{% extends "vision/partials/layout.html" %}
+{% from "vision/partials/macros.html" import vooTaskTag %}
+
+{% set pageName = "Annual monitoring reports" %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}</span>
+<h1 class="govuk-heading-l">Annual monitoring reports</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <p class="govuk-body">
+      Each year you report progress against the plan’s measurable outcomes and a set of
+      nationally prescribed metrics, publish the report, and send the figures to the Ministry of
+      Housing, Communities and Local Government (MHCLG) as data. What you must report is prescribed
+      under <a class="govuk-link" href="{{ monitoringLawUrl }}">section 15LC of the Planning and Compulsory Purchase Act 2004</a>.
+    </p>
+
+    {% if not adopted %}
+      <div class="govuk-inset-text">
+        You can prepare a monitoring report once the measurable outcomes are agreed and the plan is
+        adopted. At the moment {{ state.outcomes | length }} {{ "outcome is" if state.outcomes | length == 1 else "outcomes are" }} drafted, {{ agreedOutcomes }} agreed.
+      </div>
+      {{ appHandoff({
+        text: "To try annual monitoring, jump forward to June 2030, after the plan was adopted with ten agreed outcomes. This replaces what you have drafted with the example.",
+        action: VOO + "/reset",
+        fields: { _stage: "adopted" },
+        buttonText: "Switch to after adoption"
+      }) }}
+    {% else %}
+      <p class="govuk-body">The plan was adopted on {{ adoptedOn }}. Reports cover 1 April to 31 March.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if adopted %}
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-visually-hidden">Monitoring reports</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Monitoring year</th>
+        <th scope="col" class="govuk-table__header">Due</th>
+        <th scope="col" class="govuk-table__header">Status</th>
+        <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Action</span></th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for year in years %}
+        <tr class="govuk-table__row">
+          <th scope="row" class="govuk-table__header">{{ year.name }}<span class="govuk-!-display-block govuk-!-font-weight-regular govuk-body-s dlp-miq-muted">{{ year.period }}</span></th>
+          <td class="govuk-table__cell">{{ year.due }}</td>
+          <td class="govuk-table__cell">
+            {{ vooTaskTag(year.status) }}
+            {% if year.report and year.report.reference %}<span class="govuk-!-display-block govuk-body-s govuk-!-margin-top-1">Sent {{ date(year.report.submittedAt) }}, reference {{ year.report.reference }}</span>{% endif %}
+          </td>
+          <td class="govuk-table__cell">
+            {% if not year.report %}
+              <form method="post" action="{{ VOO }}/monitoring/new" novalidate>
+                <input type="hidden" name="_year" value="{{ year.id }}">
+                <button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button">Start {{ year.name }} report</button>
+              </form>
+            {% elif year.report.status == "submitted" %}
+              <a class="govuk-link" href="{{ VOO }}/monitoring/{{ year.id }}/report">View report<span class="govuk-visually-hidden"> for {{ year.name }}</span></a>
+            {% else %}
+              <a class="govuk-link" href="{{ VOO }}/monitoring/{{ year.id }}">Continue<span class="govuk-visually-hidden"> the {{ year.name }} report</span></a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="govuk-heading-m">The template</h2>
+  <p class="govuk-body">Every report starts from the same template, with the plan’s own measurable outcomes added to it. Figures already held in planning data, such as completions, are filled in for you.</p>
+  <details class="govuk-details">
+    <summary class="govuk-details__summary"><span class="govuk-details__summary-text">What the template asks for</span></summary>
+    <div class="govuk-details__text">
+      <ol class="govuk-list govuk-list--number govuk-body-s">
+        <li>Introduction</li>
+        <li>Progress on the local plan timetable</li>
+        <li>Measurable outcomes: a figure for each of the plan’s {{ state.outcomes | length }} outcomes</li>
+        <li>Nationally prescribed metrics</li>
+        <li>Policies not being implemented</li>
+        <li>Working with other authorities</li>
+        <li>Developer contributions</li>
+        <li>Neighbourhood plans</li>
+      </ol>
+      <p class="govuk-body-s">The nationally prescribed metrics are the standardised metrics proposed in Table 3 of the plan-making reforms consultation, which haven’t been prescribed yet. There is no data standard for monitoring yet, so the data format is illustrative. You can also enter the figures in a table, in <a class="govuk-link" href="{{ VOO }}/monitoring/submit-data">Submit monitoring data</a>.</p>
+    </div>
+  </details>
+{% endif %}
+{% endblock %}

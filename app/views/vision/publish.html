@@ -1,0 +1,71 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "Publish or share a version" %}
+
+{% block main %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <span class="govuk-caption-l">{{ planTitle }}</span>
+    <h1 class="govuk-heading-l">Publish or share a version</h1>
+    <p class="govuk-body">
+      This saves a copy of the whole document as it is now: the vision, priorities, objectives,
+      measurable outcomes and SWOT analysis. You can keep working on the draft afterwards; the
+      version won’t change.
+    </p>
+    <p class="govuk-body"><a class="govuk-link" href="{{ VOO }}/document">Check the draft document first</a></p>
+
+    {% if notAgreed | length %}
+      <div class="govuk-warning-text">
+        <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
+        <strong class="govuk-warning-text__text">
+          <span class="govuk-visually-hidden">Warning</span>
+          {{ notAgreed | length }} {{ "part isn’t" if notAgreed | length == 1 else "parts aren’t" }} agreed yet. You can still publish, for example to consult on early ideas.
+        </strong>
+      </div>
+      <details class="govuk-details">
+        <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Parts not agreed yet</span></summary>
+        <div class="govuk-details__text">
+          <ul class="govuk-list govuk-list--bullet govuk-body-s">{% for name in notAgreed %}<li>{{ name }}</li>{% endfor %}</ul>
+        </div>
+      </details>
+    {% endif %}
+
+    <form method="post" action="{{ VOO }}/publish" novalidate>
+      <div class="govuk-form-group {%- if errors.purpose %} govuk-form-group--error{% endif %}">
+        <fieldset class="govuk-fieldset" {%- if errors.purpose %} aria-describedby="purpose-error"{% endif %}>
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">What is this version for?</legend>
+          {% if errors.purpose %}<p id="purpose-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.purpose }}</p>{% endif %}
+          <div class="govuk-radios" data-module="govuk-radios">
+            {% for purpose in purposes %}
+              <div class="govuk-radios__item">
+                <input class="govuk-radios__input" id="{{ 'purpose' if loop.first else 'purpose-' + loop.index }}" name="_purpose" type="radio" value="{{ purpose.value }}" aria-describedby="purpose-{{ loop.index }}-hint">
+                <label class="govuk-label govuk-radios__label" for="{{ 'purpose' if loop.first else 'purpose-' + loop.index }}">{{ purpose.text }}</label>
+                <div id="purpose-{{ loop.index }}-hint" class="govuk-hint govuk-radios__hint">{{ purpose.hint }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="govuk-form-group">
+        <label class="govuk-label govuk-label--s" for="title">Name of this version (optional)</label>
+        <div class="govuk-hint" id="title-hint">If you leave it empty, it is named after what it’s for and today’s date.</div>
+        <input class="govuk-input" id="title" name="_title" type="text" aria-describedby="title-hint">
+      </div>
+
+      <div class="govuk-form-group">
+        <label class="govuk-label govuk-label--s" for="note">Note (optional)</label>
+        <div class="govuk-hint" id="note-hint">What has changed since the last version, or what you want people to comment on.</div>
+        <textarea class="govuk-textarea" id="note" name="_note" rows="3" aria-describedby="note-hint"></textarea>
+      </div>
+
+      <button type="submit" class="govuk-button" data-module="govuk-button">Publish or share</button>
+    </form>
+
+    <p class="govuk-body">
+      To publish the vision and outcomes together with the rest of the plan, use
+      <a class="govuk-link" href="/plan/manage/versions/share?_new=1">Publish plan versions</a>.
+    </p>
+  </div>
+</div>
+{% endblock %}

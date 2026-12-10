@@ -1,0 +1,72 @@
+{% extends "vision/partials/layout.html" %}
+{% from "vision/partials/macros.html" import vooTaskTag, vooProgressTag %}
+
+{% set pageName = "Check and submit: " + year.name + " monitoring report" %}
+
+{% block main %}
+<a class="govuk-back-link" href="{{ VOO }}/monitoring/{{ report.id }}">Back to the {{ year.name }} report</a>
+<span class="govuk-caption-l">{{ year.name }} annual monitoring report</span>
+<h1 class="govuk-heading-l">Check and submit</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <h2 class="govuk-heading-m">The report</h2>
+    <dl class="govuk-summary-list">
+      {% for section in sections %}
+        <div class="govuk-summary-list__row" id="section-{{ section.id }}">
+          <dt class="govuk-summary-list__key">{{ section.title }}</dt>
+          <dd class="govuk-summary-list__value">{{ vooTaskTag(section.status) }}</dd>
+          <dd class="govuk-summary-list__actions"><a class="govuk-link" href="{{ section.href }}">Change<span class="govuk-visually-hidden"> {{ section.title | lower }}</span></a></dd>
+        </div>
+      {% endfor %}
+    </dl>
+    <p class="govuk-body"><a class="govuk-link" href="{{ VOO }}/monitoring/{{ report.id }}/report">Preview the whole report</a></p>
+  </div>
+</div>
+
+<h2 class="govuk-heading-m">The data you are sending</h2>
+<p class="govuk-body">
+  For {{ organisation }} ({{ lpaCode }}), 1 April to 31 March, {{ year.name }}. The format is
+  illustrative: there is no published data standard for monitoring yet.
+  <a class="govuk-link" href="{{ VOO }}/monitoring/{{ report.id }}/data.csv" download>Download the data (CSV)</a>
+</p>
+<div class="dlp-voo-table-wrap">
+  <table class="govuk-table govuk-!-font-size-16">
+    <caption class="govuk-table__caption govuk-visually-hidden">Data sent to MHCLG</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Reference</th>
+        <th scope="col" class="govuk-table__header">Indicator</th>
+        <th scope="col" class="govuk-table__header govuk-table__header--numeric">Value</th>
+        <th scope="col" class="govuk-table__header">Unit</th>
+        <th scope="col" class="govuk-table__header">Progress</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in data %}
+        <tr class="govuk-table__row" id="value-{{ row.ref }}">
+          <td class="govuk-table__cell">{{ row.ref }}<span class="govuk-!-display-block dlp-miq-muted">{{ "Local outcome" if row.type == "local-outcome" else "National metric" }}</span></td>
+          <td class="govuk-table__cell">{{ row.indicator }}</td>
+          <td class="govuk-table__cell govuk-table__cell--numeric">{% if row.kind == "qualitative" %}<span class="dlp-miq-muted">Narrative</span>{% elif row.value %}{{ number(row.value) }}{% else %}<strong class="govuk-tag govuk-tag--red">Missing</strong>{% endif %}</td>
+          <td class="govuk-table__cell">{{ row.unit }}</td>
+          <td class="govuk-table__cell">{% if row.status %}{{ row.status }}{% elif row.kind == "qualitative" %}<strong class="govuk-tag govuk-tag--red">Missing</strong>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    {% if submitted %}
+      <div class="govuk-inset-text">Sent on {{ date(report.submittedAt) }}, reference {{ report.reference }}.</div>
+    {% else %}
+      <h2 class="govuk-heading-m">Now submit the report</h2>
+      <p class="govuk-body">By submitting it you confirm the figures are correct to the best of your knowledge. The report will also be published on the City Corporation’s website.</p>
+      <form method="post" action="{{ VOO }}/monitoring/{{ report.id }}/submit" novalidate>
+        <button type="submit" class="govuk-button" data-module="govuk-button">Submit to MHCLG</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

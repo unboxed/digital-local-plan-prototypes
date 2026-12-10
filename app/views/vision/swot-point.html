@@ -1,0 +1,41 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "Change " + quadrant.singular + " " + point.id %}
+
+{% block main %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <a class="govuk-back-link" href="{{ VOO }}/swot#{{ quadrant.id }}">Back to the SWOT analysis</a>
+    <form method="post" action="{{ VOO }}/swot/{{ point.id }}" novalidate>
+      <div class="govuk-form-group {%- if errors.text %} govuk-form-group--error{% endif %}">
+        <h1 class="govuk-label-wrapper">
+          <label class="govuk-label govuk-label--l" for="text">
+            <span class="govuk-caption-l">SWOT analysis: {{ quadrant.name | lower }}</span>
+            Change {{ quadrant.singular }} {{ point.id }}
+          </label>
+        </h1>
+        {% if errors.text %}<p id="text-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.text }}</p>{% endif %}
+        <textarea class="govuk-textarea {%- if errors.text %} govuk-textarea--error{% endif %}" id="text" name="_text" rows="4" {%- if errors.text %} aria-describedby="text-error"{% endif %}>{{ point.text }}</textarea>
+      </div>
+
+      {% if citedBy | length %}
+        <div class="govuk-warning-text">
+          <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
+          <strong class="govuk-warning-text__text">
+            <span class="govuk-visually-hidden">Warning</span>
+            {{ point.id }} is referenced in
+            {% for ref in citedBy %}<a class="govuk-link" href="{{ ref.href }}">{{ ref.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+            Check those still make sense after you change it. If you remove it, their reference to {{ point.id }} will point at nothing.
+          </strong>
+        </div>
+      {% endif %}
+
+      <div class="govuk-button-group">
+        <button type="submit" name="_action" value="save" class="govuk-button" data-module="govuk-button">Save</button>
+        <button type="submit" name="_action" value="remove" class="govuk-button govuk-button--warning" data-module="govuk-button">Remove {{ quadrant.singular }}</button>
+        <a class="govuk-link" href="{{ VOO }}/swot#{{ quadrant.id }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

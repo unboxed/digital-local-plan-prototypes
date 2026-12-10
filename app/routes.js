@@ -59,6 +59,7 @@ const MOVED_VIEWS = [
   ['/plan/make/policy-writing', 'policy-writing'],
   ['/plan/make/miqs', 'miqs'],
   ['/plan/make/mods', 'mods'],
+  ['/plan/make/vision', 'vision'],
   ['/plan/sources', 'evidence'],
   ['/plan/consultation', 'consultations'],
   ['/plan/view/gateway-2-progress-check', 'gateway-2-progress-check'],
@@ -5084,7 +5085,8 @@ router.get(PD + '/images/:imageId', (req, res) => {
   res.set('Content-Type', PD_IMAGE_TYPES[id.split('.')[1]].mime)
   res.set('X-Content-Type-Options', 'nosniff')
   res.set('Cache-Control', 'private, max-age=31536000, immutable')
-  res.sendFile(require('path').join(PD_IMAGE_DIR, id))
+  // The folder is .tmp, and sendFile refuses paths through a dot folder unless told otherwise.
+  res.sendFile(require('path').join(PD_IMAGE_DIR, id), { dotfiles: 'allow' })
 })
 
 // The editor's JSON when JavaScript ran, otherwise the textarea's plain text.
@@ -10380,6 +10382,1637 @@ router.get(MODS + '/history', (req, res) => {
   renderMods(req, res, 'history', 'history', {
     entries: state.history.slice().reverse()
   })
+})
+
+// --- Vision, objectives and outcomes (Make your plan) ---
+//
+// The plan's SWOT analysis, vision, priorities, objectives and up to 10 measurable outcomes
+// (regulation 11 of the 2026 Regulations), drafted by the team in any order, each in a
+// workspace with its sources alongside; the whole thing viewed and published as one draft
+// document at any time; then, after adoption, the annual monitoring report against the outcomes,
+// sent to MHCLG as data. See CLAUDE.md, "Vision, objectives and outcomes".
+//
+// Everything is one object, req.session.data.visionOutcomes, read only through getVision and
+// built from VD.startingState, so there is no shared seed to deep-clone. Every status, number,
+// count and reference list is derived, never stored.
+
+const VOO = '/plan/make/vision'
+// 2: the SWOT analysis has images.
+// 3: outcomes have a list of indicators, quantitative or qualitative.
+// 4: Table 3's standardised metrics; a tenth outcome; indicators link to metrics.
+const VOO_SCHEMA_VERSION = 4
+const VD = require('./data/vision.js')
+const VOO_STAGES = ['drafting', 'blank', 'adopted']
+const VOO_COLLECTIONS = { priorities: 'priority', objectives: 'objective', outcomes: 'outcome' }
+const VOO_TABS = [
+  { id: 'sources', text: 'Sources' },
+  { id: 'comments', text: 'Comments' },
+  { id: 'activity', text: 'Activity' }
+]
+const VOO_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+function getVision (req) {
+  if (req.session.data.visionOutcomesSchemaVersion !== VOO_SCHEMA_VERSION || !req.session.data.visionOutcomes) {
+    req.session.data.visionOutcomes = VD.startingState('drafting')
+    req.session.data.visionOutcomesSchemaVersion = VOO_SCHEMA_VERSION
+  }
+  return req.session.data.visionOutcomes
+}
+
+function vooTake (req, key) {
+  const value = req.session.data[key]
+  delete req.session.data[key]
+  return value
+}
+
+// "9 December 2026" from "2026-12-09".
+function vooDate (iso) {
+  if (!iso) return ''
+  const [year, month, day] = String(iso).split('-').map(Number)
+  if (!year || !month || !day) return String(iso)
+  return day + ' ' + VOO_MONTHS[month - 1] + ' ' + year
+}
+
+function vooAddDays (iso, days) {
+  const date = new Date(iso + 'T12:00:00Z')
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+// A figure as typed ("1200000", "93.6") shown with thousands separators; anything else as is.
+function vooNumber (value) {
+  const text = String(value === undefined || value === null ? '' : value).trim()
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return text
+  const [whole, fraction] = text.split('.')
+  return Number(whole).toLocaleString('en-GB') + (fraction ? '.' + fraction : '')
+}
+
+function vooParse (value) {
+  const text = String(value === undefined || value === null ? '' : value).replace(/,/g, '').trim()
+  return /^-?\d+(\.\d+)?$/.test(text) ? parseFloat(text) : NaN
+}
+
+function vooWithUnit (value, unit) {
+  if (value === '' || value === undefined || value === null) return ''
+  return vooNumber(value) + (unit === '%' ? '%' : unit ? ' ' + unit : '')
+}
+
+function vooArray (value) {
+  if (value === undefined || value === null || value === '') return []
+  return (Array.isArray(value) ? value : [value]).filter(Boolean)
+}
+
+function vooLog (state, action, item) {
+  state.history.push({ at: state.today, by: VD.OFFICER, action, item: item || null })
+}
+
+function vooFlash (req, text) { req.session.data.vooFlash = text }
+
+// --- Labels, links and statuses ---
+
+function vooCollection (kind) { return VD.KINDS[kind].collection }
+
+function vooLabel (state, kind, item) {
+  if (kind === 'vision') return 'the vision'
+  return VD.KINDS[kind].title + ' ' + (state[vooCollection(kind)].indexOf(item) + 1)
+}
+
+function vooFullLabel (state, kind, item) {
+  if (kind === 'vision') return 'Vision'
+  return vooLabel(state, kind, item) + ': ' + (item.title || 'Untitled')
+}
+
+function vooHref (kind, item) {
+  return kind === 'vision' ? VOO + '/vision' : VOO + '/' + vooCollection(kind) + '/' + item.id
+}
+
+function vooItemKey (kind, item) {
+  return kind === 'vision' ? 'vision' : kind + ':' + item.id
+}
+
+// Every part of the document a history entry or a reference can point at.
+function vooAllItems (state) {
+  const items = [{ kind: 'vision', item: state.vision }]
+  Object.values(VOO_COLLECTIONS).forEach(kind => {
+    state[vooCollection(kind)].forEach(item => items.push({ kind, item }))
+  })
+  return items
+}
+
+function vooFindKey (state, key) {
+  if (key === 'swot') return { label: 'SWOT analysis', href: VOO + '/swot' }
+  if (key && key.startsWith('report:')) {
+    const year = VD.REPORTING_YEARS.find(candidate => candidate.id === key.slice(7))
+    return year ? { label: year.name + ' monitoring report', href: VOO + '/monitoring/' + year.id } : null
+  }
+  const found = vooAllItems(state).find(entry => vooItemKey(entry.kind, entry.item) === key)
+  return found ? { label: vooFullLabel(state, found.kind, found.item), href: vooHref(found.kind, found.item) } : null
+}
+
+function vooItemStatus (item) {
+  const empty = !(item.text || '').trim() && !(item.title || '').trim()
+  if (empty) return 'Not started'
+  return item.status === 'agreed' ? 'Completed' : 'In progress'
+}
+
+function vooGroupStatus (items) {
+  if (!items.length) return 'Not started'
+  return items.every(item => item.status === 'agreed') ? 'Completed' : 'In progress'
+}
+
+function vooSwotStatus (swot) {
+  if (!swot.points.length) return 'Not started'
+  return VD.QUADRANTS.every(quadrant => swot.points.some(point => point.quadrant === quadrant.id)) ? 'Completed' : 'In progress'
+}
+
+function vooStatuses (state) {
+  return {
+    swot: vooSwotStatus(state.swot),
+    vision: vooItemStatus(state.vision),
+    priorities: vooGroupStatus(state.priorities),
+    objectives: vooGroupStatus(state.objectives),
+    outcomes: vooGroupStatus(state.outcomes)
+  }
+}
+
+function buildVooSidebar (state, active) {
+  const statuses = vooStatuses(state)
+  const children = collection => {
+    if (!active || !active.startsWith(collection)) return undefined
+    const kind = VOO_COLLECTIONS[collection]
+    const items = state[collection].map(item => ({
+      text: vooFullLabel(state, kind, item),
+      href: vooHref(kind, item),
+      active: active === collection + ':' + item.id
+    }))
+    return items.length ? items : undefined
+  }
+  const link = (key, text, href, status) => ({ text, href, status, active: active === key, children: VOO_COLLECTIONS[key] ? children(key) : undefined })
+  return [
+    {
+      heading: 'Draft',
+      items: [
+        link('overview', 'Overview', VOO + '/overview'),
+        link('swot', 'SWOT analysis', VOO + '/swot', statuses.swot),
+        link('vision', 'Vision', VOO + '/vision', statuses.vision),
+        link('priorities', 'Priorities', VOO + '/priorities', statuses.priorities),
+        link('objectives', 'Objectives', VOO + '/objectives', statuses.objectives),
+        link('outcomes', 'Measurable outcomes (' + state.outcomes.length + ' of ' + VD.MAX_OUTCOMES + ')', VOO + '/outcomes', statuses.outcomes)
+      ]
+    },
+    {
+      heading: 'Publish',
+      items: [
+        link('document', 'View the draft document', VOO + '/document'),
+        link('publish', 'Publish or share a version', VOO + '/publish'),
+        link('versions', 'Versions', VOO + '/versions')
+      ]
+    },
+    {
+      heading: 'Monitor',
+      items: [
+        link('monitoring', 'Annual monitoring reports', VOO + '/monitoring'),
+        // Not built yet, by request: the link opens a page saying so.
+        link('submit-data', 'Submit monitoring data', VOO + '/monitoring/submit-data')
+      ]
+    },
+    { items: [link('history', 'History', VOO + '/history')] }
+  ]
+}
+
+function renderVoo (req, res, view, active, locals) {
+  const state = getVision(req)
+  const errors = vooTake(req, 'vooErrors') || {}
+  res.render('vision/' + view, Object.assign({
+    state,
+    VOO,
+    date: vooDate,
+    number: vooNumber,
+    withUnit: vooWithUnit,
+    team: VD.TEAM,
+    officer: VD.OFFICER,
+    statusText: VD.STATUS_TEXT,
+    planTitle: VD.PLAN_TITLE,
+    maxOutcomes: VD.MAX_OUTCOMES,
+    regulationUrl: VD.REGULATION_URL,
+    today: vooDate(state.today),
+    adopted: state.stage === 'adopted',
+    statuses: vooStatuses(state),
+    errors,
+    errorList: Object.keys(errors).map(id => ({ text: errors[id], href: '#' + id })),
+    flash: vooTake(req, 'vooFlash'),
+    sidebarSections: buildVooSidebar(state, active)
+  }, locals))
+}
+
+// --- Sources ---
+//
+// Each source is {id, name, section, caveat?, url?, href?, blocks}, where a block is a
+// {heading} or a citable {ref, label, text, cite}. "(cite)" is what goes into a draft.
+
+function vooSwotSource (swot) {
+  const blocks = []
+  VD.QUADRANTS.forEach(quadrant => {
+    const points = swot.points.filter(point => point.quadrant === quadrant.id)
+    if (!points.length) return
+    blocks.push({ heading: quadrant.name })
+    points.forEach(point => blocks.push({ ref: point.id, label: point.id, text: point.text, cite: 'SWOT analysis, ' + point.id }))
+  })
+  return {
+    id: 'swot',
+    name: 'SWOT analysis',
+    section: swot.intro || 'The team’s SWOT analysis, added in this prototype.',
+    href: VOO + '/swot',
+    hrefText: 'Change the SWOT analysis',
+    empty: 'The SWOT analysis is empty.',
+    images: swot.images || [],
+    blocks
+  }
+}
+
+function vooVisionSource (vision) {
+  const paragraphs = (vision.text || '').split(/\n\s*\n/).map(text => text.trim()).filter(Boolean)
+  return {
+    id: 'vision',
+    name: 'Vision',
+    section: 'The vision as drafted now.',
+    href: VOO + '/vision',
+    hrefText: 'Open the vision',
+    empty: 'The vision hasn’t been drafted yet.',
+    blocks: paragraphs.map((text, index) => ({ ref: 'paragraph ' + (index + 1), label: 'Paragraph ' + (index + 1), text, cite: 'Vision, paragraph ' + (index + 1) }))
+  }
+}
+
+function vooListSource (state, kind) {
+  const info = VD.KINDS[kind]
+  return {
+    id: info.collection,
+    name: info.titlePlural,
+    section: 'From this document, as drafted now.',
+    href: VOO + '/' + info.collection,
+    hrefText: 'View all ' + info.plural,
+    empty: 'There are no ' + info.plural + ' yet.',
+    blocks: state[info.collection].map((item, index) => {
+      const label = info.title + ' ' + (index + 1) + ': ' + (item.title || 'Untitled')
+      return { ref: info.title + ' ' + (index + 1), label, text: item.text, cite: label }
+    })
+  }
+}
+
+const VOO_SOURCE_ORDER = {
+  vision: ['swot', 'baseline', 'nppf', 'london-plan', 'scoping-summary', 'plan-content-responses', 'priorities'],
+  priority: ['swot', 'vision', 'nppf', 'london-plan', 'baseline', 'scoping-summary', 'plan-content-responses'],
+  objective: ['priorities', 'swot', 'vision', 'nppf', 'london-plan', 'baseline', 'plan-content-responses'],
+  outcome: ['baseline', 'objectives', 'priorities', 'vision', 'nppf', 'london-plan', 'swot', 'plan-content-responses']
+}
+
+function vooSources (state, kind) {
+  const all = {
+    swot: vooSwotSource(state.swot),
+    vision: vooVisionSource(state.vision),
+    priorities: vooListSource(state, 'priority'),
+    objectives: vooListSource(state, 'objective'),
+    nppf: VD.nppfSource(),
+    'london-plan': VD.LONDON_PLAN,
+    baseline: VD.BASELINE_SOURCE,
+    'scoping-summary': VD.SCOPING_SUMMARY,
+    'plan-content-responses': VD.PLAN_CONTENT_RESPONSES
+  }
+  return VOO_SOURCE_ORDER[kind].map(id => all[id])
+}
+
+// The references written into a text, as "(cite)", that match a block in one of the sources, in
+// the order they first appear.
+function vooReferencesIn (text, sources) {
+  const found = []
+  sources.forEach(source => {
+    source.blocks.forEach(block => {
+      if (!block.cite) return
+      const position = (text || '').indexOf('(' + block.cite + ')')
+      if (position >= 0) found.push({ position, cite: block.cite, label: block.label, source })
+    })
+  })
+  return found.sort((a, b) => a.position - b.position)
+}
+
+// Where a citation appears in the document.
+function vooCitedBy (state, cite) {
+  return vooAllItems(state)
+    .filter(entry => (entry.item.text || '').includes('(' + cite + ')'))
+    .map(entry => ({ label: vooFullLabel(state, entry.kind, entry.item), href: vooHref(entry.kind, entry.item) }))
+}
+
+// --- Progress towards an outcome ---
+//
+// Expected progress is a straight line from the baseline in its year to the target in its year.
+// At or beyond that line is On track; moved the right way from the baseline is Some progress;
+// otherwise Not on track.
+function vooProgress (outcome, value, yearEnd) {
+  const base = vooParse(outcome.baselineValue)
+  const target = vooParse(outcome.targetValue)
+  const current = vooParse(value)
+  const start = parseInt(outcome.baselineYear, 10)
+  const end = parseInt(outcome.targetYear, 10)
+  if ([base, target, current].some(Number.isNaN) || base === target) return null
+  const share = end > start ? Math.min(Math.max((yearEnd - start) / (end - start), 0), 1) : 1
+  const expected = base + (target - base) * share
+  const rising = target > base
+  const onTrack = rising ? current >= expected : current <= expected
+  const moving = rising ? current > base : current < base
+  const status = onTrack ? 'On track' : moving ? 'Some progress' : 'Not on track'
+  const percent = Math.round(Math.min(Math.max((current - base) / (target - base), 0), 1) * 100)
+  return {
+    status,
+    colour: onTrack ? 'green' : moving ? 'yellow' : 'red',
+    percent,
+    expected: vooNumber(Math.round(expected * 10) / 10)
+  }
+}
+
+// --- The document, from the live state or a version's snapshot ---
+
+// An indicator as the pages show it: its baseline and target (figures, or the narrative for a
+// qualitative one) and its link, if it reads as one.
+function vooIndicatorView (indicator) {
+  const quantitative = indicator.kind !== 'qualitative'
+  const by = indicator.targetYear ? ' by ' + indicator.targetYear : ''
+  return Object.assign({}, indicator, {
+    quantitative,
+    kindText: quantitative ? 'Quantitative' : 'Qualitative',
+    baselineShow: quantitative
+      ? (indicator.baselineValue !== '' ? vooWithUnit(indicator.baselineValue, indicator.unit) + (indicator.baselineYear ? ' (' + indicator.baselineYear + ')' : '') : '')
+      : indicator.baselineText,
+    targetShow: quantitative
+      ? (indicator.targetValue !== '' ? vooWithUnit(indicator.targetValue, indicator.unit) + by : '')
+      : (indicator.targetText ? indicator.targetText + (indicator.targetYear ? ' (' + indicator.targetYear + ')' : '') : ''),
+    href: vooLink(indicator.dataLink),
+    metricInfo: VD.getMetric(indicator.metric)
+  })
+}
+
+function vooDocument (content) {
+  const priorities = content.priorities.map((item, index) => Object.assign({ number: index + 1, label: 'Priority ' + (index + 1) }, item))
+  const objectives = content.objectives.map((item, index) => Object.assign({ number: index + 1, label: 'Objective ' + (index + 1) }, item, {
+    priorityLabels: (item.priorities || []).map(id => priorities.find(p => p.id === id)).filter(Boolean)
+  }))
+  const outcomes = content.outcomes.map((item, index) => Object.assign({ number: index + 1, label: 'Outcome ' + (index + 1) }, item, {
+    indicators: (item.indicators || []).map(vooIndicatorView),
+    objectiveLabels: (item.objectives || []).map(id => objectives.find(o => o.id === id)).filter(Boolean),
+    policyLinks: (item.policies || []).map(ref => ({ ref, title: POLICY_TITLES[ref] || '' }))
+  }))
+  const threads = priorities.map(priority => {
+    const delivering = objectives.filter(objective => (objective.priorities || []).includes(priority.id))
+    return {
+      priority,
+      objectives: delivering,
+      outcomes: outcomes.filter(outcome => (outcome.objectives || []).some(id => delivering.some(objective => objective.id === id)))
+    }
+  })
+  return {
+    vision: (content.vision.text || '').split(/\n\s*\n/).map(text => text.trim()).filter(Boolean),
+    visionStatus: content.vision.status,
+    priorities,
+    objectives,
+    outcomes,
+    threads,
+    swot: VD.QUADRANTS.map(quadrant => Object.assign({ points: content.swot.points.filter(point => point.quadrant === quadrant.id) }, quadrant)),
+    swotImages: content.swot.images || []
+  }
+}
+
+// --- Routes: start, overview, SWOT ---
+
+router.get(VOO, (req, res) => {
+  res.render('vision/index')
+})
+
+router.post(VOO + '/reset', (req, res) => {
+  getVision(req)
+  const stage = VOO_STAGES.includes(req.body._stage) ? req.body._stage : 'drafting'
+  req.session.data.visionOutcomes = VD.startingState(stage)
+  delete req.session.data.vooFlash
+  delete req.session.data.vooErrors
+  res.redirect(VOO + (stage === 'adopted' ? '/monitoring' : '/overview'))
+})
+
+router.get(VOO + '/overview', (req, res) => {
+  const state = getVision(req)
+  const agreed = items => items.filter(item => item.status === 'agreed').length
+  const openComments = vooAllItems(state).reduce((total, entry) => total + entry.item.comments.filter(c => !c.resolved).length, 0)
+  renderVoo(req, res, 'overview', 'overview', {
+    counts: {
+      swot: state.swot.points.length,
+      priorities: state.priorities.length,
+      prioritiesAgreed: agreed(state.priorities),
+      objectives: state.objectives.length,
+      objectivesAgreed: agreed(state.objectives),
+      outcomes: state.outcomes.length,
+      outcomesAgreed: agreed(state.outcomes),
+      openComments
+    },
+    latestVersion: state.versions[state.versions.length - 1] || null,
+    purposeText: Object.fromEntries(VD.PURPOSES.map(purpose => [purpose.value, purpose.text])),
+    recent: state.history.slice(-5).reverse().map(entry => Object.assign({ link: vooFindKey(state, entry.item) }, entry))
+  })
+})
+
+router.get(VOO + '/swot', (req, res) => {
+  const state = getVision(req)
+  renderVoo(req, res, 'swot', 'swot', {
+    quadrants: VD.QUADRANTS.map(quadrant => Object.assign({
+      points: state.swot.points.filter(point => point.quadrant === quadrant.id).map(point => Object.assign({
+        citedBy: vooCitedBy(state, 'SWOT analysis, ' + point.id)
+      }, point))
+    }, quadrant)),
+    baseliningUrl: VD.BASELINING_URL,
+    visionGuidanceUrl: VD.VISION_GUIDANCE_URL,
+    imageDraft: vooTake(req, 'vooImageDraft') || {}
+  })
+})
+
+function vooTouchSwot (state) {
+  state.swot.updatedAt = state.today
+  state.swot.updatedBy = VD.OFFICER
+}
+
+router.post(VOO + '/swot', (req, res) => {
+  const state = getVision(req)
+  const action = req.body._action || ''
+  if (action === 'intro') {
+    state.swot.intro = (req.body._intro || '').trim()
+    vooTouchSwot(state)
+    vooLog(state, 'Updated the note about the SWOT analysis', 'swot')
+    vooFlash(req, 'Saved the note about the SWOT analysis')
+    return res.redirect(VOO + '/swot')
+  }
+  const quadrant = VD.QUADRANTS.find(candidate => action === 'add:' + candidate.id)
+  if (!quadrant) return res.redirect(VOO + '/swot')
+  const text = (req.body['_text-' + quadrant.id] || '').trim()
+  if (!text) {
+    req.session.data.vooErrors = { ['text-' + quadrant.id]: 'Enter a ' + quadrant.singular }
+    return res.redirect(VOO + '/swot#' + quadrant.id)
+  }
+  const numbers = state.swot.points.filter(point => point.quadrant === quadrant.id).map(point => parseInt(point.id.slice(1), 10) || 0)
+  const id = quadrant.letter + (Math.max(0, ...numbers) + 1)
+  state.swot.points.push({ id, quadrant: quadrant.id, text })
+  vooTouchSwot(state)
+  vooLog(state, 'Added ' + quadrant.singular + ' ' + id + ' to the SWOT analysis', 'swot')
+  vooFlash(req, 'Added ' + quadrant.singular + ' ' + id)
+  res.redirect(VOO + '/swot#' + quadrant.id)
+})
+
+// --- SWOT images ---
+//
+// Images (a photo of the workshop's SWOT, a diagram) go with "About this analysis". The form is
+// an ordinary multipart upload, so it works without JavaScript: the kit parses only urlencoded
+// and JSON bodies, so vooReadMultipart reads this one itself. The type is read from the file's
+// first bytes, with Policy drafting's PD_IMAGE_TYPES and 5MB limit (never SVG), and the file is
+// written to the git-ignored .tmp/vision-images/. Only the id is kept in session data.
+
+const VOO_IMAGE_DIR = path.join(process.cwd(), '.tmp', 'vision-images')
+
+function vooReadMultipart (req, limit) {
+  return new Promise((resolve, reject) => {
+    const match = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(req.headers['content-type'] || '')
+    if (!match) return resolve(null)
+    const boundary = Buffer.from('--' + (match[1] || match[2]))
+    const chunks = []
+    let size = 0
+    req.on('data', chunk => {
+      size += chunk.length
+      if (size <= limit) chunks.push(chunk)
+    })
+    req.on('error', reject)
+    req.on('end', () => {
+      if (size > limit) return resolve({ tooBig: true, fields: {}, files: {} })
+      const body = Buffer.concat(chunks)
+      const result = { fields: {}, files: {} }
+      let start = body.indexOf(boundary)
+      while (start >= 0) {
+        const next = body.indexOf(boundary, start + boundary.length)
+        if (next < 0) break
+        const part = body.subarray(start + boundary.length + 2, next - 2)
+        const split = part.indexOf('\r\n\r\n')
+        if (split >= 0) {
+          const headers = part.subarray(0, split).toString('utf8')
+          const content = part.subarray(split + 4)
+          const name = (/name="([^"]*)"/i.exec(headers) || [])[1]
+          const filename = (/filename="([^"]*)"/i.exec(headers) || [])[1]
+          if (name && filename !== undefined) result.files[name] = { filename, bytes: content }
+          else if (name) result.fields[name] = content.toString('utf8')
+        }
+        start = next
+      }
+      resolve(result)
+    })
+  })
+}
+
+router.post(VOO + '/swot/images', async (req, res) => {
+  const state = getVision(req)
+  if (!state.swot.images) state.swot.images = []
+  try {
+    const form = await vooReadMultipart(req, PD_IMAGE_LIMIT + 64 * 1024)
+    const fields = (form && form.fields) || {}
+    const file = form && form.files._image
+    const alt = (fields._alt || '').trim()
+    const caption = (fields._caption || '').trim()
+    const errors = {}
+    let ext = null
+    if (form && form.tooBig) errors.image = 'The image must be smaller than 5MB'
+    else if (!file || !file.bytes.length) errors.image = 'Select an image'
+    else {
+      ext = Object.keys(PD_IMAGE_TYPES).find(key => file.bytes.length > 12 && PD_IMAGE_TYPES[key].test(file.bytes))
+      if (!ext) errors.image = 'The image must be a PNG, JPG, GIF or WebP'
+    }
+    if (!alt) errors.alt = 'Describe the image'
+    if (Object.keys(errors).length) {
+      req.session.data.vooErrors = errors
+      req.session.data.vooImageDraft = { alt, caption }
+      return res.redirect(VOO + '/swot#about')
+    }
+    const id = require('crypto').randomBytes(8).toString('hex') + '.' + ext
+    fs.mkdirSync(VOO_IMAGE_DIR, { recursive: true })
+    fs.writeFileSync(path.join(VOO_IMAGE_DIR, id), file.bytes)
+    state.swot.images.push({ id, alt, caption, name: file.filename, at: state.today, by: VD.OFFICER })
+    vooTouchSwot(state)
+    vooLog(state, 'Added an image to the SWOT analysis' + (caption ? ': ' + caption : ''), 'swot')
+    vooFlash(req, 'Added the image' + (caption ? ' “' + caption + '”' : ''))
+    res.redirect(VOO + '/swot#about')
+  } catch (error) {
+    console.error('SWOT image upload failed:', error)
+    req.session.data.vooErrors = { image: 'The image could not be uploaded. Try again.' }
+    res.redirect(VOO + '/swot#about')
+  }
+})
+
+router.get(VOO + '/swot/images/:vooImage', (req, res) => {
+  const id = req.params.vooImage
+  if (!PD_IMAGE_ID.test(id) || !fs.existsSync(path.join(VOO_IMAGE_DIR, id))) return res.sendStatus(404)
+  res.set('Content-Type', PD_IMAGE_TYPES[id.split('.')[1]].mime)
+  res.set('X-Content-Type-Options', 'nosniff')
+  res.set('Cache-Control', 'private, max-age=31536000, immutable')
+  // The folder is .tmp, and sendFile refuses paths through a dot folder unless told otherwise.
+  res.sendFile(path.join(VOO_IMAGE_DIR, id), { dotfiles: 'allow' })
+})
+
+router.post(VOO + '/swot/images/:vooImage/remove', (req, res) => {
+  const state = getVision(req)
+  const image = (state.swot.images || []).find(candidate => candidate.id === req.params.vooImage)
+  if (image) {
+    // The file stays on disk: a published version may still show it.
+    state.swot.images = state.swot.images.filter(candidate => candidate !== image)
+    vooTouchSwot(state)
+    vooLog(state, 'Removed an image from the SWOT analysis' + (image.caption ? ': ' + image.caption : ''), 'swot')
+    vooFlash(req, 'Removed the image')
+  }
+  res.redirect(VOO + '/swot#about')
+})
+
+function vooSwotPoint (state, id) {
+  return state.swot.points.find(point => point.id === id) || null
+}
+
+router.get(VOO + '/swot/:swotPoint', (req, res) => {
+  const state = getVision(req)
+  const point = vooSwotPoint(state, req.params.swotPoint)
+  if (!point) return res.redirect(VOO + '/swot')
+  renderVoo(req, res, 'swot-point', 'swot', {
+    point,
+    quadrant: VD.QUADRANTS.find(candidate => candidate.id === point.quadrant),
+    citedBy: vooCitedBy(state, 'SWOT analysis, ' + point.id)
+  })
+})
+
+router.post(VOO + '/swot/:swotPoint', (req, res) => {
+  const state = getVision(req)
+  const point = vooSwotPoint(state, req.params.swotPoint)
+  if (!point) return res.redirect(VOO + '/swot')
+  const quadrant = VD.QUADRANTS.find(candidate => candidate.id === point.quadrant)
+  if (req.body._action === 'remove') {
+    state.swot.points = state.swot.points.filter(candidate => candidate !== point)
+    vooTouchSwot(state)
+    vooLog(state, 'Removed ' + quadrant.singular + ' ' + point.id + ' from the SWOT analysis', 'swot')
+    vooFlash(req, 'Removed ' + quadrant.singular + ' ' + point.id)
+    return res.redirect(VOO + '/swot#' + quadrant.id)
+  }
+  const text = (req.body._text || '').trim()
+  if (!text) {
+    req.session.data.vooErrors = { text: 'Enter the ' + quadrant.singular }
+    return res.redirect(VOO + '/swot/' + point.id)
+  }
+  if (text !== point.text) {
+    point.text = text
+    vooTouchSwot(state)
+    vooLog(state, 'Changed ' + quadrant.singular + ' ' + point.id + ' in the SWOT analysis', 'swot')
+  }
+  vooFlash(req, 'Saved ' + quadrant.singular + ' ' + point.id)
+  res.redirect(VOO + '/swot#' + quadrant.id)
+})
+
+// --- Routes: the drafting workspace (vision, priorities, objectives, outcomes) ---
+
+function vooWorkspace (req, res, kind, item) {
+  const state = getVision(req)
+  const sources = vooSources(state, kind)
+  const source = sources.find(candidate => candidate.id === req.query._source) || sources[0]
+  const tab = VOO_TABS.some(candidate => candidate.id === req.query._tab) ? req.query._tab : 'sources'
+  const href = vooHref(kind, item)
+  const key = vooItemKey(kind, item)
+  const query = (tabId, sourceId) => href + '?_tab=' + tabId + (sourceId ? '&_source=' + sourceId : '')
+  const strategic = POLICIES.filter(policy => /^S\d/.test(policy.ref)).map(policy => policy.ref)
+  const policyRefs = strategic.concat((item.policies || []).filter(ref => !strategic.includes(ref)))
+    .concat(POLICIES.filter(policy => !/^S\d/.test(policy.ref)).map(policy => policy.ref).filter(ref => !strategic.includes(ref) && !(item.policies || []).includes(ref)))
+  renderVoo(req, res, 'workspace', kind === 'vision' ? 'vision' : vooCollection(kind) + ':' + item.id, {
+    kind,
+    info: VD.KINDS[kind] || { title: 'Vision', name: 'vision' },
+    item,
+    key,
+    label: kind === 'vision' ? 'Vision' : vooLabel(state, kind, item),
+    href,
+    sources,
+    source,
+    tab,
+    tabs: VOO_TABS.map(candidate => ({
+      text: candidate.id === 'comments' ? 'Comments (' + item.comments.filter(c => !c.resolved).length + ')' : candidate.text,
+      href: query(candidate.id, source.id),
+      active: candidate.id === tab
+    })),
+    references: vooReferencesIn(item.text, sources).map(reference => Object.assign({ href: query('sources', reference.source.id) + '#ref-' + reference.source.id + '-' + reference.label.replace(/[^A-Za-z0-9]+/g, '-') }, reference)),
+    activity: state.history.filter(entry => entry.item === key).reverse(),
+    prompts: VD.VISION_PROMPTS,
+    baseliningUrl: VD.BASELINING_URL,
+    visionGuidanceUrl: VD.VISION_GUIDANCE_URL,
+    priorityOptions: state.priorities.map((priority, index) => ({ value: priority.id, text: 'Priority ' + (index + 1) + ': ' + (priority.title || 'Untitled'), checked: (item.priorities || []).includes(priority.id) })),
+    objectiveOptions: state.objectives.map((objective, index) => ({ value: objective.id, text: 'Objective ' + (index + 1) + ': ' + (objective.title || 'Untitled'), checked: (item.objectives || []).includes(objective.id) })),
+    policyOptions: policyRefs.map(ref => ({ value: ref, text: ref + ': ' + (POLICY_TITLES[ref] || ''), checked: (item.policies || []).includes(ref) })),
+    deliveredBy: kind === 'priority'
+      ? state.objectives.filter(objective => (objective.priorities || []).includes(item.id)).map(objective => ({ label: vooFullLabel(state, 'objective', objective), href: vooHref('objective', objective) }))
+      : kind === 'objective'
+        ? state.outcomes.filter(outcome => (outcome.objectives || []).includes(item.id)).map(outcome => ({ label: vooFullLabel(state, 'outcome', outcome), href: vooHref('outcome', outcome) }))
+        : [],
+    assignee: VD.teamMember(item.assignee),
+    indicators: (item.indicators || []).map(vooIndicatorView),
+    metrics: VD.METRICS.filter(metric => metric.applies)
+  })
+}
+
+// Every field of an indicator, quantitative or qualitative (VD.blankIndicator).
+const VOO_INDICATOR_FIELDS = ['name', 'metric', 'unit', 'baselineValue', 'baselineYear', 'baselineSource', 'targetValue', 'targetYear', 'assessment', 'baselineText', 'targetText', 'dataSource', 'dataLink']
+
+// The link to where an indicator's evidence comes from, as typed: "www.…" is read as https://, and
+// anything that isn't an http(s) address with a dotted host is null (g3ReadUrl).
+function vooLink (text) {
+  return text ? g3ReadUrl(text) : null
+}
+
+function vooReadWorkspace (state, kind, item, body, errors) {
+  const snapshot = () => JSON.stringify([item.title, item.text, item.priorities, item.objectives, item.policies, item.indicators])
+  const before = snapshot()
+  if (kind !== 'vision') item.title = (body._title || '').trim()
+  item.text = String(body._text || '').replace(/\r\n/g, '\n').replace(/\s+$/, '')
+  if (kind === 'objective') {
+    item.priorities = vooArray(body._priorities).filter(id => state.priorities.some(priority => priority.id === id))
+  }
+  if (kind === 'outcome') {
+    ;(item.indicators || []).forEach(indicator => {
+      VOO_INDICATOR_FIELDS.forEach(field => {
+        const name = '_ind-' + indicator.id + '-' + field
+        if (name in body) indicator[field] = String(body[name] || '').replace(/\r\n/g, '\n').trim()
+      })
+      if (('_ind-' + indicator.id + '-direction') in body) indicator.direction = body['_ind-' + indicator.id + '-direction'] === 'decrease' ? 'decrease' : 'increase'
+      if (indicator.metric && !VD.getMetric(indicator.metric)) indicator.metric = ''
+      if (indicator.dataLink && !vooLink(indicator.dataLink)) errors['ind-' + indicator.id + '-dataLink'] = 'Enter a link that starts with https://, like https://www.planning.data.gov.uk'
+    })
+    item.objectives = vooArray(body._objectives).filter(id => state.objectives.some(objective => objective.id === id))
+    item.policies = vooArray(body._policies).filter(ref => POLICY_TITLES[ref])
+  }
+  if (VD.teamMember(body._assignee)) item.assignee = body._assignee
+  return before !== snapshot()
+}
+
+function vooSaveWorkspace (req, res, kind, item) {
+  const state = getVision(req)
+  const body = req.body
+  const action = String(body._action || 'save')
+  const key = vooItemKey(kind, item)
+  const href = vooHref(kind, item)
+  const back = (tab, anchor) => {
+    const sourceId = body._viewSource || body._source || ''
+    const source = /^[a-z-]+$/.test(sourceId) ? '&_source=' + sourceId : ''
+    return href + '?_tab=' + (tab || (VOO_TABS.some(candidate => candidate.id === body._tab) ? body._tab : 'sources')) + source + (anchor ? '#' + anchor : '')
+  }
+
+  if (action === 'remove' && kind !== 'vision') {
+    const label = vooFullLabel(state, kind, item)
+    const collection = vooCollection(kind)
+    state[collection] = state[collection].filter(candidate => candidate !== item)
+    if (kind === 'priority') state.objectives.forEach(objective => { objective.priorities = (objective.priorities || []).filter(id => id !== item.id) })
+    if (kind === 'objective') state.outcomes.forEach(outcome => { outcome.objectives = (outcome.objectives || []).filter(id => id !== item.id) })
+    vooLog(state, 'Removed ' + label)
+    vooFlash(req, 'Removed ' + label)
+    return res.redirect(VOO + '/' + collection)
+  }
+
+  const errors = {}
+  const changed = vooReadWorkspace(state, kind, item, body, errors)
+  const label = vooLabel(state, kind, item)
+  const Label = label.charAt(0).toUpperCase() + label.slice(1)
+  let reopened = false
+  if (changed) {
+    item.updatedAt = state.today
+    item.updatedBy = VD.OFFICER
+    if (item.status === 'agreed' && action !== 'agree') { item.status = 'draft'; reopened = true }
+    vooLog(state, 'Edited ' + label + (reopened ? ', which reopened it as a draft' : ''), key)
+  }
+
+  // An outcome's indicators: add one of either kind, or remove one.
+  if (kind === 'outcome' && action.startsWith('add-indicator:')) {
+    const indicator = VD.blankIndicator(item.id + '-' + (state.nextId++), action.slice(14))
+    item.indicators.push(indicator)
+    if (item.status === 'agreed') item.status = 'draft'
+    if (Object.keys(errors).length) req.session.data.vooErrors = errors
+    vooLog(state, 'Added a ' + indicator.kind + ' indicator to ' + label, key)
+    vooFlash(req, 'Added a ' + indicator.kind + ' indicator. Fill it in below, then save.')
+    return res.redirect(back(null, 'indicator-' + indicator.id))
+  }
+  if (kind === 'outcome' && action.startsWith('remove-indicator:')) {
+    const indicator = item.indicators.find(candidate => candidate.id === action.slice(17))
+    if (indicator) {
+      item.indicators = item.indicators.filter(candidate => candidate !== indicator)
+      if (item.status === 'agreed') item.status = 'draft'
+      delete errors['ind-' + indicator.id + '-dataLink']
+      vooLog(state, 'Removed the indicator “' + (indicator.name || 'untitled') + '” from ' + label, key)
+      vooFlash(req, 'Removed the indicator' + (indicator.name ? ' “' + indicator.name + '”' : ''))
+    }
+    if (Object.keys(errors).length) req.session.data.vooErrors = errors
+    return res.redirect(back(null, 'indicators'))
+  }
+
+  // A link that isn't a web address stops anything but saving, so it can be corrected.
+  if (Object.keys(errors).length) {
+    req.session.data.vooErrors = errors
+    return res.redirect(back(null, Object.keys(errors)[0]))
+  }
+
+  if (action === 'review' || action === 'agree' || action === 'reopen') {
+    item.status = { review: 'review', agree: 'agreed', reopen: 'draft' }[action]
+    const verb = { review: 'Sent ' + label + ' for review', agree: 'Agreed ' + label, reopen: 'Reopened ' + label }[action]
+    vooLog(state, verb, key)
+    vooFlash(req, verb)
+    return res.redirect(back())
+  }
+
+  if (action === 'comment') {
+    const text = (body._comment || '').trim()
+    if (!text) {
+      req.session.data.vooErrors = { comment: 'Enter a comment' }
+      return res.redirect(back('comments', 'comment'))
+    }
+    item.comments.unshift({ id: 'c' + (state.nextId++), author: VD.OFFICER, at: state.today, text, resolved: false, replies: [] })
+    vooLog(state, 'Commented on ' + label, key)
+    vooFlash(req, 'Posted your comment')
+    return res.redirect(back('comments'))
+  }
+
+  if (action.startsWith('reply:') || action.startsWith('resolve:')) {
+    const [verb, id] = action.split(':')
+    const thread = item.comments.find(candidate => candidate.id === id)
+    if (!thread) return res.redirect(back('comments'))
+    if (verb === 'resolve') {
+      thread.resolved = true
+      vooLog(state, 'Resolved a comment on ' + label, key)
+      vooFlash(req, 'Resolved the comment from ' + thread.author)
+      return res.redirect(back('comments'))
+    }
+    const text = (body['_reply-' + id] || '').trim()
+    if (!text) {
+      req.session.data.vooErrors = { ['reply-' + id]: 'Enter a reply' }
+      return res.redirect(back('comments', 'reply-' + id))
+    }
+    thread.replies.push({ author: VD.OFFICER, at: state.today, text })
+    vooLog(state, 'Replied to a comment on ' + label, key)
+    vooFlash(req, 'Posted your reply')
+    return res.redirect(back('comments', 'comment-' + id))
+  }
+
+  // Without JavaScript, a source's "Insert reference" button submits the form, and the reference
+  // goes at the end of the text. With it, initInsertText puts it at the cursor instead.
+  if (action.startsWith('insert:')) {
+    const cite = action.slice(7).trim()
+    if (cite) {
+      item.text = (item.text ? item.text.replace(/\s+$/, '') + ' ' : '') + '(' + cite + ')'
+      item.updatedAt = state.today
+      item.updatedBy = VD.OFFICER
+      if (item.status === 'agreed') { item.status = 'draft'; reopened = true }
+      vooLog(state, 'Added a reference to ' + cite + ' in ' + label, key)
+      vooFlash(req, 'Added the reference (' + cite + ') to the end of the text')
+    }
+    return res.redirect(back('sources'))
+  }
+
+  // An outcome's quantitative indicator takes a baseline figure from the baseline data: the one
+  // chosen in the sources pane (_baselineFor), or the first, or a new one if it has none.
+  if (action.startsWith('baseline:') && kind === 'outcome') {
+    const row = VD.baselineRow(action.slice(9))
+    if (row) {
+      const quantitative = item.indicators.filter(candidate => candidate.kind === 'quantitative')
+      let indicator = quantitative.find(candidate => candidate.id === body._baselineFor) || quantitative[0]
+      if (!indicator) {
+        indicator = VD.blankIndicator(item.id + '-' + (state.nextId++), 'quantitative')
+        item.indicators.push(indicator)
+      }
+      indicator.baselineValue = row.value.replace(/,/g, '')
+      indicator.baselineYear = row.year
+      indicator.baselineSource = 'Baseline data, ' + row.ref
+      if (!indicator.unit) indicator.unit = row.unit
+      if (!indicator.name) indicator.name = row.label
+      if (!indicator.dataSource) indicator.dataSource = row.source
+      item.updatedAt = state.today
+      item.updatedBy = VD.OFFICER
+      if (item.status === 'agreed') item.status = 'draft'
+      vooLog(state, 'Set the baseline of “' + indicator.name + '” in ' + label + ' from ' + row.ref, key)
+      vooFlash(req, 'Used ' + row.ref + ' as the baseline for “' + indicator.name + '”')
+      return res.redirect(back('sources', 'indicator-' + indicator.id))
+    }
+    return res.redirect(back('sources'))
+  }
+
+  // Choosing another source saves the typing too, but only says so if something changed.
+  if (!changed && body._viewSource && body._viewSource !== body._source) return res.redirect(back('sources'))
+  vooFlash(req, reopened ? 'Saved. ' + Label + ' was agreed, so it is a draft again.' : changed ? 'Saved ' + label : 'No changes to save')
+  res.redirect(back())
+}
+
+router.get(VOO + '/vision', (req, res) => vooWorkspace(req, res, 'vision', getVision(req).vision))
+router.post(VOO + '/vision', (req, res) => vooSaveWorkspace(req, res, 'vision', getVision(req).vision))
+
+Object.entries(VOO_COLLECTIONS).forEach(([collection, kind]) => {
+  const info = VD.KINDS[kind]
+  const find = req => getVision(req)[collection].find(item => item.id === req.params.vooItem) || null
+
+  router.get(VOO + '/' + collection, (req, res) => {
+    const state = getVision(req)
+    const document = vooDocument(state)
+    renderVoo(req, res, 'list', collection, {
+      kind,
+      info,
+      collection,
+      items: document[collection].map(entry => Object.assign({}, entry, {
+        href: VOO + '/' + collection + '/' + entry.id,
+        assignee: VD.teamMember(entry.assignee),
+        openComments: entry.comments.filter(c => !c.resolved).length,
+        deliveredBy: kind === 'priority' ? document.objectives.filter(objective => (objective.priorities || []).includes(entry.id)) : []
+      })),
+      full: kind === 'outcome' && state.outcomes.length >= VD.MAX_OUTCOMES
+    })
+  })
+
+  router.post(VOO + '/' + collection + '/new', (req, res) => {
+    const state = getVision(req)
+    if (kind === 'outcome' && state.outcomes.length >= VD.MAX_OUTCOMES) {
+      vooFlash(req, null)
+      return res.redirect(VOO + '/outcomes')
+    }
+    const item = {
+      id: kind.charAt(0) + 'n' + (state.nextId++),
+      title: '',
+      text: '',
+      status: 'draft',
+      assignee: 'priya-shah',
+      updatedAt: state.today,
+      updatedBy: VD.OFFICER,
+      comments: []
+    }
+    if (kind === 'objective') item.priorities = []
+    if (kind === 'outcome') Object.assign(item, { objectives: [], policies: [], indicators: [VD.blankIndicator(item.id + '-1', 'quantitative')] })
+    state[collection].push(item)
+    vooLog(state, 'Started ' + vooLabel(state, kind, item), vooItemKey(kind, item))
+    res.redirect(VOO + '/' + collection + '/' + item.id)
+  })
+
+  router.post(VOO + '/' + collection + '/move', (req, res) => {
+    const state = getVision(req)
+    const [direction, id] = String(req.body._action || '').split(':')
+    const list = state[collection]
+    const index = list.findIndex(item => item.id === id)
+    const swap = direction === 'up' ? index - 1 : index + 1
+    if (index >= 0 && swap >= 0 && swap < list.length) {
+      ;[list[index], list[swap]] = [list[swap], list[index]]
+      vooLog(state, 'Moved ' + (list[swap].title || 'an untitled ' + info.name) + ' ' + direction + ', to ' + info.title + ' ' + (swap + 1))
+      vooFlash(req, 'Moved ' + (list[swap].title || 'the ' + info.name) + ' to ' + info.title + ' ' + (swap + 1))
+    }
+    res.redirect(VOO + '/' + collection + '#' + id)
+  })
+
+  router.get(VOO + '/' + collection + '/:vooItem', (req, res) => {
+    const item = find(req)
+    if (!item) return res.redirect(VOO + '/' + collection)
+    vooWorkspace(req, res, kind, item)
+  })
+
+  router.post(VOO + '/' + collection + '/:vooItem', (req, res) => {
+    const item = find(req)
+    if (!item) return res.redirect(VOO + '/' + collection)
+    vooSaveWorkspace(req, res, kind, item)
+  })
+})
+
+// --- Routes: the document, publishing and versions ---
+
+function vooPurpose (value) {
+  return VD.PURPOSES.find(purpose => purpose.value === value) || null
+}
+
+router.get(VOO + '/document', (req, res) => {
+  const state = getVision(req)
+  const parts = vooAllItems(state)
+  renderVoo(req, res, 'document', 'document', {
+    doc: vooDocument(state),
+    notAgreed: parts.filter(entry => entry.item.status !== 'agreed' && vooItemStatus(entry.item) !== 'Not started').length
+  })
+})
+
+router.get(VOO + '/publish', (req, res) => {
+  const state = getVision(req)
+  renderVoo(req, res, 'publish', 'publish', {
+    purposes: VD.PURPOSES,
+    notAgreed: vooAllItems(state).filter(entry => entry.item.status !== 'agreed').map(entry => vooFullLabel(state, entry.kind, entry.item))
+  })
+})
+
+router.post(VOO + '/publish', (req, res) => {
+  const state = getVision(req)
+  const purpose = vooPurpose(req.body._purpose)
+  if (!purpose) {
+    req.session.data.vooErrors = { purpose: 'Select what this version is for' }
+    return res.redirect(VOO + '/publish')
+  }
+  const version = {
+    id: 'v' + (state.nextId++),
+    purpose: purpose.value,
+    title: (req.body._title || '').trim() || purpose.text + ': ' + vooDate(state.today),
+    at: state.today,
+    closes: purpose.minDays ? vooAddDays(state.today, purpose.minDays) : null,
+    by: VD.OFFICER,
+    note: (req.body._note || '').trim(),
+    snapshot: VD.snapshot(state)
+  }
+  state.versions.push(version)
+  const verb = purpose.value === 'internal' ? 'Shared' : 'Published'
+  vooLog(state, verb + ' a version: ' + version.title)
+  vooFlash(req, verb + ' ' + version.title)
+  res.redirect(VOO + '/versions/' + version.id)
+})
+
+router.get(VOO + '/versions', (req, res) => {
+  const state = getVision(req)
+  renderVoo(req, res, 'versions', 'versions', {
+    versions: state.versions.slice().reverse().map(version => Object.assign({ purposeText: (vooPurpose(version.purpose) || {}).text }, version))
+  })
+})
+
+router.get(VOO + '/versions/:vooVersion', (req, res) => {
+  const state = getVision(req)
+  const version = state.versions.find(candidate => candidate.id === req.params.vooVersion)
+  if (!version) return res.redirect(VOO + '/versions')
+  renderVoo(req, res, 'version', 'versions', {
+    version,
+    purpose: vooPurpose(version.purpose),
+    doc: vooDocument(version.snapshot)
+  })
+})
+
+router.get(VOO + '/history', (req, res) => {
+  const state = getVision(req)
+  renderVoo(req, res, 'history', 'history', {
+    entries: state.history.slice().reverse().map(entry => Object.assign({ link: vooFindKey(state, entry.item) }, entry))
+  })
+})
+
+// --- Routes: annual monitoring reports ---
+//
+// Only once the plan is adopted (the "after adoption" start). A report is made from the template
+// (VD.REPORT_SECTIONS) and the plan's measurable outcomes, with the figures planning data already
+// knows filled in, then checked and sent to MHCLG as data.
+
+function vooReport (state, id) {
+  return state.reports.find(report => report.id === id) || null
+}
+
+function vooYear (id) {
+  return VD.REPORTING_YEARS.find(year => year.id === id) || null
+}
+
+function vooYearEnd (year) {
+  return parseInt(year.to.slice(0, 4), 10)
+}
+
+function vooSectionStatus (section, data) {
+  if (!data) return 'Not started'
+  if (data.done) return 'Completed'
+  if (section.kind === 'text') return (data.text || '').trim() ? 'In progress' : 'Not started'
+  return Object.values(data.values).some(entry => String(entry.value).trim() || entry.commentary) ? 'In progress' : 'Not started'
+}
+
+function vooReportStatus (report) {
+  if (!report) return 'Not started'
+  return report.status === 'submitted' ? 'Submitted' : 'In progress'
+}
+
+// Each outcome in a report, with a row for each of its indicators: this year's figure and its
+// progress (or, for a qualitative indicator, the rating and narrative given), last year's, and
+// whether it went the right way. Indicators are numbered within their outcome: M4.2.
+const VOO_RATING_COLOURS = { 'On track': 'green', 'Some progress': 'yellow', 'Not on track': 'red', 'Too early to say': 'grey' }
+
+function vooOutcomeRows (state, report, year) {
+  const previous = state.reports
+    .filter(candidate => candidate.status === 'submitted' && candidate.id < report.id)
+    .sort((a, b) => a.id < b.id ? 1 : -1)[0]
+  return state.outcomes.map((outcome, index) => ({
+    outcome,
+    ref: 'M' + (index + 1),
+    label: 'Outcome ' + (index + 1),
+    indicators: (outcome.indicators || []).map((indicator, indicatorIndex) => {
+      const view = vooIndicatorView(indicator)
+      const entry = report.sections.outcomes.values[indicator.id] || { value: '', rating: '', commentary: '' }
+      const last = previous && previous.sections.outcomes.values[indicator.id]
+      let progress = null
+      let trend = null
+      if (view.quantitative) {
+        progress = vooProgress(indicator, entry.value, vooYearEnd(year))
+        const now = vooParse(entry.value)
+        const before = last ? vooParse(last.value) : NaN
+        if (!Number.isNaN(now) && !Number.isNaN(before)) {
+          const better = indicator.direction === 'decrease' ? now < before : now > before
+          trend = now === before ? 'No change' : better ? 'Improved' : 'Worse'
+        }
+      } else if (entry.rating) {
+        progress = { status: entry.rating, colour: VOO_RATING_COLOURS[entry.rating] || 'grey', percent: null }
+      }
+      return {
+        indicator: view,
+        ref: 'M' + (index + 1) + '.' + (indicatorIndex + 1),
+        entry,
+        progress,
+        previous: last ? (view.quantitative ? last.value : last.rating) : '',
+        previousYear: previous ? vooYear(previous.id).name : '',
+        trend
+      }
+    })
+  }))
+}
+
+// The standardised metrics in a report: only those that apply to the plan, unless `all`. Each
+// has its entry, a progress-like rating for a qualitative one, and the outcome indicators that
+// are related to it.
+function vooMetricRows (report, options) {
+  const state = options && options.state
+  return VD.METRICS.filter(metric => metric.applies || (options && options.all)).map(metric => {
+    const entry = report.sections.metrics.values[metric.code] || { value: '', rating: '', commentary: '' }
+    const related = state ? state.outcomes.flatMap((outcome, index) => (outcome.indicators || [])
+      .filter(indicator => indicator.metric === metric.code)
+      .map(indicator => ({ outcome, label: 'Outcome ' + (index + 1), indicator }))) : []
+    return Object.assign({
+      entry,
+      quantitative: metric.kind === 'quantitative',
+      progress: metric.kind === 'qualitative' && entry.rating ? { status: entry.rating, colour: VOO_RATING_COLOURS[entry.rating] || 'grey' } : null,
+      related
+    }, metric)
+  })
+}
+
+// The rows sent to MHCLG. The format is illustrative: there is no published data standard yet.
+function vooReportData (state, report, year) {
+  const rows = []
+  vooOutcomeRows(state, report, year).forEach(outcomeRow => outcomeRow.indicators.forEach(row => rows.push({
+    type: 'local-outcome',
+    kind: row.indicator.kind,
+    ref: row.ref,
+    indicator: row.indicator.name,
+    unit: row.indicator.quantitative ? row.indicator.unit : '',
+    value: row.indicator.quantitative ? row.entry.value : '',
+    baseline: row.indicator.quantitative ? row.indicator.baselineValue : row.indicator.baselineText,
+    baselineYear: row.indicator.baselineYear,
+    target: row.indicator.quantitative ? row.indicator.targetValue : row.indicator.targetText,
+    targetYear: row.indicator.targetYear,
+    status: row.progress ? row.progress.status : '',
+    narrative: row.indicator.quantitative ? '' : row.entry.commentary
+  })))
+  vooMetricRows(report).forEach(metric => rows.push({
+    type: 'national-metric',
+    kind: metric.kind,
+    ref: metric.code,
+    indicator: metric.name,
+    unit: metric.unit,
+    value: metric.quantitative ? metric.entry.value : '',
+    baseline: '',
+    baselineYear: '',
+    target: '',
+    targetYear: '',
+    status: metric.quantitative ? '' : metric.entry.rating,
+    narrative: metric.quantitative ? '' : metric.entry.commentary
+  }))
+  return rows
+}
+
+function renderReport (req, res, view, report, year, locals) {
+  const state = getVision(req)
+  renderVoo(req, res, 'monitoring/' + view, 'monitoring', Object.assign({
+    report,
+    year,
+    sections: VD.REPORT_SECTIONS.map(section => Object.assign({ status: vooSectionStatus(section, report.sections[section.id]), href: VOO + '/monitoring/' + report.id + '/' + section.id }, section)),
+    outcomeRows: vooOutcomeRows(state, report, year),
+    metricRows: vooMetricRows(report, { state: getVision(req) }),
+    metricsSourceUrl: VD.METRICS_SOURCE_URL,
+    submitted: report.status === 'submitted',
+    lpaCode: VD.LPA_CODE,
+    organisation: VD.ORGANISATION,
+    monitoringLawUrl: VD.MONITORING_LAW_URL,
+    ratings: VD.RATINGS
+  }, locals))
+}
+
+router.get(VOO + '/monitoring', (req, res) => {
+  const state = getVision(req)
+  renderVoo(req, res, 'monitoring/index', 'monitoring', {
+    adoptedOn: vooDate(VD.ADOPTED_ON),
+    years: VD.REPORTING_YEARS.slice().reverse().map(year => {
+      const report = vooReport(state, year.id)
+      return Object.assign({ report, status: vooReportStatus(report), due: vooDate(year.due), period: vooDate(year.from) + ' to ' + vooDate(year.to) }, year)
+    }),
+    agreedOutcomes: state.outcomes.filter(outcome => outcome.status === 'agreed').length,
+    monitoringLawUrl: VD.MONITORING_LAW_URL
+  })
+})
+
+// --- Submit monitoring data: the data return, after the timetable tool ---
+//
+// One table per monitoring year, like Create timetable's milestones table: the standardised
+// metrics (VD.METRICS, Table 3 of the plan-making reforms consultation), the plan's measurable
+// outcomes and their indicators, and the authority's own extra metrics, each row with Add or
+// Change to its own page. It edits the same figures as that year's annual monitoring report
+// (report.sections.outcomes / .metrics), so the two never disagree; extra metrics are kept on the
+// report as `extras`. Export works as Create timetable's does: a zip of a data CSV and a metadata
+// CSV, and a link that opens Check and Provide. The format is illustrative.
+//
+//   /monitoring/submit-data                       the latest year
+//   /monitoring/submit-data/:vooDataYear          the table
+//   /monitoring/submit-data/:vooDataYear/rows/:vooRow   one row: metric-<code>, indicator-<id>
+//   /monitoring/submit-data/:vooDataYear/add      add your own metric
+//   /monitoring/submit-data/:vooDataYear/extra/:vooExtra(/remove)
+//   /monitoring/submit-data/:vooDataYear/export.zip
+
+const VOO_DATA = VOO + '/monitoring/submit-data'
+
+function vooDataFor (req, res) {
+  const state = getVision(req)
+  const year = vooYear(req.params.vooDataYear)
+  if (!year) {
+    res.redirect(VOO_DATA)
+    return null
+  }
+  const report = vooReport(state, year.id)
+  return { state, year, report, base: VOO_DATA + '/' + year.id, locked: !!(report && report.status === 'submitted') }
+}
+
+function vooDataReference (year, code) {
+  return VD.LPA_CODE + '-' + year.id + '-' + code
+}
+
+// Every row of the table, in order: standardised metrics by category, then each outcome's
+// indicators, then the authority's own metrics. `entry` is the stored figure or assessment.
+function vooDataRows (state, report, year) {
+  const rows = []
+  vooMetricRows(report, { state, all: true }).forEach(metric => {
+    rows.push({
+      group: 'metrics',
+      key: 'metric-' + metric.code,
+      code: metric.code,
+      category: metric.category,
+      name: metric.name,
+      unit: metric.unit,
+      quantitative: metric.quantitative,
+      applies: metric.applies,
+      entry: metric.entry,
+      related: metric.related.map(link => link.label + ': ' + (link.indicator.name || 'untitled indicator')),
+      reference: vooDataReference(year, metric.code)
+    })
+  })
+  vooOutcomeRows(state, report, year).forEach(outcomeRow => {
+    outcomeRow.indicators.forEach((ind, index) => {
+      rows.push({
+        group: 'outcomes',
+        outcome: outcomeRow,
+        first: index === 0,
+        key: 'indicator-' + ind.indicator.id,
+        code: ind.ref,
+        name: ind.indicator.name || 'Untitled indicator',
+        unit: ind.indicator.unit,
+        quantitative: ind.indicator.quantitative,
+        applies: true,
+        entry: ind.entry,
+        progress: ind.progress,
+        indicator: ind.indicator,
+        previous: ind.previous,
+        previousYear: ind.previousYear,
+        related: ind.indicator.metricInfo ? [ind.indicator.metricInfo.code + ': ' + ind.indicator.metricInfo.name] : [],
+        reference: vooDataReference(year, ind.ref)
+      })
+    })
+  })
+  ;(report.extras || []).forEach((extra, index) => {
+    rows.push({
+      group: 'extras',
+      key: 'extra-' + extra.id,
+      code: 'L' + (index + 1),
+      name: extra.name,
+      unit: extra.unit,
+      quantitative: true,
+      applies: true,
+      entry: extra,
+      extra,
+      related: [],
+      reference: vooDataReference(year, 'L' + (index + 1))
+    })
+  })
+  rows.forEach(row => {
+    row.done = row.quantitative ? String(row.entry.value || '') !== '' : !!row.entry.rating
+  })
+  return rows
+}
+
+router.get(VOO_DATA, (req, res) => {
+  const years = VD.REPORTING_YEARS
+  res.redirect(VOO_DATA + '/' + years[years.length - 1].id)
+})
+
+router.get(VOO_DATA + '/:vooDataYear', (req, res) => {
+  const found = vooDataFor(req, res)
+  if (!found) return
+  const { state, year, report } = found
+  const rows = report ? vooDataRows(state, report, year) : []
+  const counted = rows.filter(row => row.applies)
+  renderVoo(req, res, 'monitoring/data', 'submit-data', {
+    year,
+    report,
+    base: found.base,
+    locked: found.locked,
+    years: VD.REPORTING_YEARS.map(candidate => ({ text: candidate.name, href: VOO_DATA + '/' + candidate.id, active: candidate.id === year.id })),
+    metricRows: rows.filter(row => row.group === 'metrics'),
+    outcomeRows: rows.filter(row => row.group === 'outcomes'),
+    extraRows: rows.filter(row => row.group === 'extras'),
+    entered: counted.filter(row => row.done).length,
+    total: counted.length,
+    metricsSourceUrl: VD.METRICS_SOURCE_URL,
+    checkAndProvideUrl: PMD.TIMETABLE_CHECK_AND_PROVIDE_URL,
+    period: vooDate(year.from) + ' to ' + vooDate(year.to)
+  })
+})
+
+function vooDataRowFor (req, res) {
+  const found = vooDataFor(req, res)
+  if (!found) return null
+  if (!found.report || found.locked) {
+    res.redirect(found.base)
+    return null
+  }
+  const row = vooDataRows(found.state, found.report, found.year).find(candidate => candidate.key === req.params.vooRow && candidate.applies && !candidate.extra)
+  if (!row) {
+    res.redirect(found.base)
+    return null
+  }
+  return Object.assign({ row }, found)
+}
+
+router.get(VOO_DATA + '/:vooDataYear/rows/:vooRow', (req, res) => {
+  const found = vooDataRowFor(req, res)
+  if (!found) return
+  renderVoo(req, res, 'monitoring/data-row', 'submit-data', {
+    year: found.year,
+    base: found.base,
+    row: found.row,
+    ratings: VD.RATINGS,
+    typed: vooTake(req, 'vooDataTyped') || null
+  })
+})
+
+router.post(VOO_DATA + '/:vooDataYear/rows/:vooRow', (req, res) => {
+  const found = vooDataRowFor(req, res)
+  if (!found) return
+  const { state, report, year, row, base } = found
+  const values = row.group === 'metrics' ? report.sections.metrics.values : report.sections.outcomes.values
+  const id = row.group === 'metrics' ? row.code : row.indicator.id
+  const entry = values[id] || (values[id] = { value: '', rating: '', fromData: false, commentary: '' })
+  const errors = {}
+  const value = String(req.body._value || '').replace(/,/g, '').trim()
+  if (row.quantitative && value && Number.isNaN(vooParse(value))) errors.value = 'Enter a number, like 1200 or 93.6'
+  if (Object.keys(errors).length) {
+    req.session.data.vooErrors = errors
+    req.session.data.vooDataTyped = { value: req.body._value, notes: req.body._notes }
+    return res.redirect(base + '/rows/' + row.key)
+  }
+  if (row.quantitative) {
+    if (value !== entry.value) entry.fromData = false
+    entry.value = value
+  } else {
+    entry.rating = VD.RATINGS.includes(req.body._rating) ? req.body._rating : ''
+    entry.commentary = String(req.body._commentary || '').replace(/\r\n/g, '\n').trim()
+  }
+  entry.notes = String(req.body._notes || '').trim()
+  entry.entryDate = state.today
+  vooLog(state, 'Entered ' + year.name + ' monitoring data for ' + row.code + ', ' + row.name.charAt(0).toLowerCase() + row.name.slice(1), 'report:' + year.id)
+  vooFlash(req, 'Saved ' + row.code)
+  res.redirect(base + '#' + row.key)
+})
+
+// Your own metrics: anything locally significant beyond the standardised metrics and the
+// outcomes (paragraph 168 of the consultation). Always a figure.
+function vooReadExtra (body) {
+  const fields = { name: String(body._name || '').trim(), unit: String(body._unit || '').trim(), value: String(body._value || '').replace(/,/g, '').trim(), notes: String(body._notes || '').trim() }
+  const errors = {}
+  if (!fields.name) errors.name = 'Enter the name of the metric'
+  if (fields.value && Number.isNaN(vooParse(fields.value))) errors.value = 'Enter a number, like 1200 or 93.6'
+  return { fields, errors }
+}
+
+function vooExtraFor (req, res) {
+  const found = vooDataFor(req, res)
+  if (!found) return null
+  if (!found.report || found.locked) {
+    res.redirect(found.base)
+    return null
+  }
+  found.report.extras = found.report.extras || []
+  const extra = req.params.vooExtra ? found.report.extras.find(candidate => candidate.id === req.params.vooExtra) : null
+  if (req.params.vooExtra && !extra) {
+    res.redirect(found.base)
+    return null
+  }
+  return Object.assign({ extra }, found)
+}
+
+router.get(VOO_DATA + '/:vooDataYear/add', (req, res) => {
+  const found = vooExtraFor(req, res)
+  if (!found) return
+  renderVoo(req, res, 'monitoring/data-extra', 'submit-data', { year: found.year, base: found.base, extra: vooTake(req, 'vooDataTyped') || {}, isNew: true })
+})
+
+router.post(VOO_DATA + '/:vooDataYear/add', (req, res) => {
+  const found = vooExtraFor(req, res)
+  if (!found) return
+  const { fields, errors } = vooReadExtra(req.body)
+  if (Object.keys(errors).length) {
+    req.session.data.vooErrors = errors
+    req.session.data.vooDataTyped = fields
+    return res.redirect(found.base + '/add')
+  }
+  const extra = Object.assign({ id: 'x' + (found.state.nextId++), entryDate: found.state.today }, fields)
+  found.report.extras.push(extra)
+  vooLog(found.state, 'Added the metric “' + extra.name + '” to the ' + found.year.name + ' monitoring data', 'report:' + found.year.id)
+  vooFlash(req, 'Added ' + extra.name)
+  res.redirect(found.base + '#extra-' + extra.id)
+})
+
+router.get(VOO_DATA + '/:vooDataYear/extra/:vooExtra', (req, res) => {
+  const found = vooExtraFor(req, res)
+  if (!found) return
+  renderVoo(req, res, 'monitoring/data-extra', 'submit-data', { year: found.year, base: found.base, extra: vooTake(req, 'vooDataTyped') || found.extra, isNew: false, extraId: found.extra.id })
+})
+
+router.post(VOO_DATA + '/:vooDataYear/extra/:vooExtra', (req, res) => {
+  const found = vooExtraFor(req, res)
+  if (!found) return
+  const { fields, errors } = vooReadExtra(req.body)
+  if (Object.keys(errors).length) {
+    req.session.data.vooErrors = errors
+    req.session.data.vooDataTyped = fields
+    return res.redirect(found.base + '/extra/' + found.extra.id)
+  }
+  Object.assign(found.extra, fields, { entryDate: found.state.today })
+  vooLog(found.state, 'Changed the metric “' + found.extra.name + '” in the ' + found.year.name + ' monitoring data', 'report:' + found.year.id)
+  vooFlash(req, 'Saved ' + found.extra.name)
+  res.redirect(found.base + '#extra-' + found.extra.id)
+})
+
+router.post(VOO_DATA + '/:vooDataYear/extra/:vooExtra/remove', (req, res) => {
+  const found = vooExtraFor(req, res)
+  if (!found) return
+  found.report.extras = found.report.extras.filter(candidate => candidate !== found.extra)
+  vooLog(found.state, 'Removed the metric “' + found.extra.name + '” from the ' + found.year.name + ' monitoring data', 'report:' + found.year.id)
+  vooFlash(req, 'Removed ' + found.extra.name)
+  res.redirect(found.base)
+})
+
+router.get(VOO_DATA + '/:vooDataYear/export.zip', (req, res) => {
+  const found = vooDataFor(req, res)
+  if (!found) return
+  const { state, report, year } = found
+  if (!report) return res.redirect(found.base)
+  const rows = vooDataRows(state, report, year).filter(row => row.applies)
+  const type = { metrics: 'standardised-metric', outcomes: 'measurable-outcome', extras: 'local-metric' }
+  const dataCsv = pmCsv(
+    ['reference', 'organisation', 'plan', 'period-start-date', 'period-end-date', 'metric-type', 'metric-code',
+      'metric', 'kind', 'unit', 'value', 'assessment', 'narrative', 'related', 'notes', 'entry-date'],
+    rows.map(row => [row.reference, VD.LPA_CODE, VD.PLAN_TITLE, year.from, year.to, type[row.group], row.code,
+      row.name, row.quantitative ? 'quantitative' : 'qualitative', row.unit || '', row.quantitative ? (row.entry.value || '') : '',
+      row.quantitative ? '' : (row.entry.rating || ''), row.quantitative ? '' : (row.entry.commentary || ''),
+      row.related.join('; '), row.entry.notes || '', row.entry.entryDate || ''])
+  )
+  const metadataCsv = pmCsv(
+    ['reference', 'organisation', 'name', 'dataset', 'plan', 'period-start-date', 'period-end-date', 'entry-date'],
+    [[VD.LPA_CODE + '-' + year.id, VD.LPA_CODE, VD.ORGANISATION + ' monitoring data ' + year.name, 'local-plan-monitoring', VD.PLAN_TITLE, year.from, year.to, state.today]]
+  )
+  res.set('Content-Type', 'application/zip')
+  res.set('Content-Disposition', 'attachment; filename="monitoring-data-' + VD.LPA_CODE + '-' + year.id + '.zip"')
+  res.send(pmZip([
+    { name: 'monitoring-data.csv', content: dataCsv },
+    { name: 'monitoring-metadata.csv', content: metadataCsv }
+  ]))
+})
+
+router.post(VOO + '/monitoring/new', (req, res) => {
+  const state = getVision(req)
+  const year = vooYear(req.body._year)
+  if (!year || state.stage !== 'adopted') return res.redirect(VOO + '/monitoring')
+  if (!vooReport(state, year.id)) {
+    const report = VD.newReport(year, state.outcomes)
+    report.createdAt = state.today
+    report.createdBy = VD.OFFICER
+    state.reports.push(report)
+    vooLog(state, 'Started the ' + year.name + ' annual monitoring report from the template', 'report:' + year.id)
+    vooFlash(req, 'Started the ' + year.name + ' ' + (req.body._then === 'data' ? 'monitoring data' : 'report') + ' from the template. Figures already in planning data have been filled in.')
+  }
+  res.redirect(VOO + '/monitoring/' + (req.body._then === 'data' ? 'submit-data/' : '') + year.id)
+})
+
+function vooReportFor (req, res) {
+  const state = getVision(req)
+  const report = vooReport(state, req.params.vooReport)
+  const year = report && vooYear(report.id)
+  if (!report || !year) {
+    res.redirect(VOO + '/monitoring')
+    return null
+  }
+  return { state, report, year }
+}
+
+router.get(VOO + '/monitoring/:vooReport', (req, res) => {
+  const found = vooReportFor(req, res)
+  if (!found) return
+  renderReport(req, res, 'report', found.report, found.year, {})
+})
+
+router.get(VOO + '/monitoring/:vooReport/check', (req, res) => {
+  const found = vooReportFor(req, res)
+  if (!found) return
+  renderReport(req, res, 'check', found.report, found.year, {
+    data: vooReportData(found.state, found.report, found.year)
+  })
+})
+
+router.post(VOO + '/monitoring/:vooReport/submit', (req, res) => {
+  const found = vooReportFor(req, res)
+  if (!found) return
+  const { state, report, year } = found
+  if (report.status === 'submitted') return res.redirect(VOO + '/monitoring/' + report.id + '/submitted')
+  const errors = {}
+  VD.REPORT_SECTIONS.forEach(section => {
+    if (!report.sections[section.id].done) errors['section-' + section.id] = 'Complete ' + section.title.charAt(0).toLowerCase() + section.title.slice(1) + ' before you submit'
+  })
+  vooReportData(state, report, year).forEach(row => {
+    const name = row.ref + ', ' + (row.indicator || 'untitled indicator').charAt(0).toLowerCase() + (row.indicator || 'untitled indicator').slice(1)
+    if (row.kind === 'qualitative' && !row.status) errors['value-' + row.ref] = 'Give an assessment for ' + name
+    if (row.kind !== 'qualitative' && Number.isNaN(vooParse(row.value))) errors['value-' + row.ref] = 'Enter a figure for ' + name
+  })
+  if (Object.keys(errors).length) {
+    req.session.data.vooErrors = errors
+    return res.redirect(VOO + '/monitoring/' + report.id + '/check')
+  }
+  Object.assign(report, {
+    status: 'submitted',
+    submittedAt: state.today,
+    submittedBy: VD.OFFICER,
+    reference: 'AMR-' + VD.LPA_CODE + '-' + vooYearEnd(year) + '-' + (4400 + state.nextId++)
+  })
+  vooLog(state, 'Submitted the ' + year.name + ' annual monitoring report to MHCLG', 'report:' + year.id)
+  res.redirect(VOO + '/monitoring/' + report.id + '/submitted')
+})
+
+router.get(VOO + '/monitoring/:vooReport/submitted', (req, res) => {
+  const found = vooReportFor(req, res)
+  if (!found) return
+  if (found.report.status !== 'submitted') return res.redirect(VOO + '/monitoring/' + found.report.id + '/check')
+  renderReport(req, res, 'submitted', found.report, found.year, {})
+})
+
+router.get(VOO + '/monitoring/:vooReport/report', (req, res) => {
+  const found = vooReportFor(req, res)
+  if (!found) return
+  renderReport(req, res, 'document', found.report, found.year, {})
+})
+
+router.get(VOO + '/monitoring/:vooReport/data.csv', (req, res) => {
+  const found = vooReportFor(req, res)
+  if (!found) return
+  const { state, report, year } = found
+  const quote = value => {
+    const text = String(value === undefined || value === null ? '' : value)
+    return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text
+  }
+  const header = ['lpa_code', 'plan', 'period_start', 'period_end', 'type', 'indicator_kind', 'reference', 'indicator', 'unit', 'value', 'baseline', 'baseline_year', 'target', 'target_year', 'status', 'narrative']
+  const lines = [header.join(',')].concat(vooReportData(state, report, year).map(row => [
+    VD.LPA_CODE, VD.PLAN_TITLE, year.from, year.to, row.type, row.kind, row.ref, row.indicator, row.unit,
+    String(row.value).replace(/,/g, ''), row.baseline, row.baselineYear, row.target, row.targetYear, row.status, row.narrative
+  ].map(quote).join(',')))
+  res.set('Content-Type', 'text/csv; charset=utf-8')
+  res.set('Content-Disposition', 'attachment; filename="monitoring-' + VD.LPA_CODE + '-' + year.id + '.csv"')
+  res.send(lines.join('\n') + '\n')
+})
+
+function vooSectionFor (req, res) {
+  const found = vooReportFor(req, res)
+  if (!found) return null
+  const section = VD.REPORT_SECTIONS.find(candidate => candidate.id === req.params.vooSection)
+  if (!section) {
+    res.redirect(VOO + '/monitoring/' + found.report.id)
+    return null
+  }
+  return Object.assign({ section }, found)
+}
+
+router.get(VOO + '/monitoring/:vooReport/:vooSection', (req, res) => {
+  const found = vooSectionFor(req, res)
+  if (!found) return
+  const index = VD.REPORT_SECTIONS.indexOf(found.section)
+  renderReport(req, res, 'section', found.report, found.year, {
+    section: found.section,
+    data: found.report.sections[found.section.id],
+    next: VD.REPORT_SECTIONS[index + 1] || null
+  })
+})
+
+router.post(VOO + '/monitoring/:vooReport/:vooSection', (req, res) => {
+  const found = vooSectionFor(req, res)
+  if (!found) return
+  const { state, report, year, section } = found
+  const base = VOO + '/monitoring/' + report.id
+  if (report.status === 'submitted') return res.redirect(base + '/report')
+  const data = report.sections[section.id]
+  const errors = {}
+  if (section.kind === 'text') {
+    data.text = String(req.body._text || '').replace(/\r\n/g, '\n').trim()
+  } else {
+    // Every indicator (or metric) gets an entry, including one added to an outcome since the
+    // report was started. A qualitative indicator has a rating and a narrative, not a figure.
+    const qualitative = {}
+    if (section.kind === 'outcomes') {
+      state.outcomes.forEach(outcome => (outcome.indicators || []).forEach(indicator => {
+        if (!data.values[indicator.id]) data.values[indicator.id] = { value: '', rating: '', fromData: false, commentary: '' }
+        if (indicator.kind === 'qualitative') qualitative[indicator.id] = true
+      }))
+    }
+    if (section.kind === 'metrics') {
+      VD.METRICS.filter(metric => metric.applies && metric.kind === 'qualitative').forEach(metric => { qualitative[metric.code] = true })
+    }
+    Object.keys(data.values).forEach(id => {
+      const entry = data.values[id]
+      entry.commentary = String(req.body['_commentary-' + id] || '').replace(/\r\n/g, '\n').trim()
+      if (qualitative[id]) {
+        entry.rating = VD.RATINGS.includes(req.body['_rating-' + id]) ? req.body['_rating-' + id] : ''
+        return
+      }
+      const value = String(req.body['_value-' + id] || '').replace(/,/g, '').trim()
+      if (value !== entry.value) entry.fromData = false
+      entry.value = value
+      if (value && Number.isNaN(vooParse(value))) errors['value-' + id] = 'Enter a number, like 1200 or 93.6'
+    })
+    data.qualitative = qualitative
+  }
+  const done = req.body._done === 'yes'
+  if (done) {
+    if (section.kind === 'text' && !data.text && !section.optional) errors.text = 'Enter some text, or say this section isn’t complete'
+    if (section.kind === 'text' && /\[[^\]]+\]/.test(data.text)) errors.text = 'Replace the template’s placeholders in square brackets, or say this section isn’t complete'
+    if (section.kind !== 'text') {
+      Object.keys(data.values).forEach(id => {
+        if (data.qualitative && data.qualitative[id]) {
+          if (!data.values[id].rating) errors['rating-' + id] = 'Choose how it is going, or say this section isn’t complete'
+          if (!data.values[id].commentary) errors['commentary-' + id] = 'Describe what this year’s assessment found, or say this section isn’t complete'
+          return
+        }
+        if (!data.values[id].value && !errors['value-' + id]) errors['value-' + id] = 'Enter a figure, or say this section isn’t complete'
+      })
+    }
+  }
+  delete data.qualitative
+  data.done = done && !Object.keys(errors).length
+  if (Object.keys(errors).length) {
+    req.session.data.vooErrors = errors
+    return res.redirect(base + '/' + section.id)
+  }
+  vooLog(state, 'Updated ' + section.title.charAt(0).toLowerCase() + section.title.slice(1) + ' in the ' + year.name + ' monitoring report', 'report:' + year.id)
+  vooFlash(req, 'Saved ' + section.title.charAt(0).toLowerCase() + section.title.slice(1))
+  res.redirect(base)
 })
 
 // --- Not built yet, and moved prototype pages ---

@@ -1,0 +1,32 @@
+{% extends "vision/partials/layout.html" %}
+
+{% set pageName = "History" %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}</span>
+<h1 class="govuk-heading-l">History</h1>
+<p class="govuk-body">Everything the team has done to the vision, objectives and outcomes, newest first.</p>
+{% if entries | length %}
+  <table class="govuk-table govuk-!-font-size-16">
+    <caption class="govuk-table__caption govuk-visually-hidden">History</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Date</th>
+        <th scope="col" class="govuk-table__header">Who</th>
+        <th scope="col" class="govuk-table__header">What happened</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for entry in entries %}
+        <tr class="govuk-table__row">
+          <td class="govuk-table__cell">{{ date(entry.at) }}</td>
+          <td class="govuk-table__cell">{{ entry.by }}</td>
+          <td class="govuk-table__cell">{% if entry.link %}<a class="govuk-link" href="{{ entry.link.href }}">{{ entry.action }}</a>{% else %}{{ entry.action }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="govuk-body">Nothing has happened yet.</p>
+{% endif %}
+{% endblock %}

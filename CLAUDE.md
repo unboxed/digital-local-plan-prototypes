@@ -1112,6 +1112,105 @@ under "Manage MODs and MIQs" and copies its structure: `mods/partials/layout.htm
   them). "View response" links are `#`: viewing a response isn't built (it would follow
   Managing consultation responses). The preview counts support, objection and neutral per MM.
 
+## Vision, objectives and outcomes (Make your plan)
+
+`/plan/make/vision` (`app/views/vision/`, content in `app/data/vision.js`) is its own feature in
+`site-map.js`. The policy team adds its SWOT analysis, drafts the vision, priorities, objectives
+and up to 10 measurable outcomes (regulation 11 of SI 2026/186: a vision, "no more than ten
+measurable outcomes", and optional aims and objectives), publishes the whole thing as one document
+at any time, and after adoption prepares the annual monitoring report and sends it to MHCLG as data
+(prescribed under s.15LC of the 2004 Act; the old AMR regulation 34 was revoked in March 2026).
+Built from the user's brief, the GOV.UK baselining and vision guidance and Southampton's 2024/25
+AMR; no Figma.
+
+- **Three starts** on the landing page, `POST /reset` with `_stage`: `drafting` (9 December 2026,
+  after the consultation on proposed plan content, revising before Gateway 2), `blank`, and
+  `adopted` (3 June 2030; the plan adopted 16 October 2028 with ten outcomes, the 2028/29 report
+  already sent). Monitoring is only available in `adopted`; otherwise its page says why and has a
+  "Prototype only" switch.
+- **State** is one object, `visionOutcomes`, read only through `getVision` and stamped with
+  `VOO_SCHEMA_VERSION`, so **bump that when the shape changes**. It isn't in
+  `session-data-defaults.js`: `VD.startingState(stage)` builds it. Dates are ISO strings, shown
+  with `vooDate`; the prototype's "today" is `state.today`.
+- **Nothing is linear or locked**, though the workspace no longer says so (removed by request). The sidebar has an Overview and no steps. Statuses are derived:
+  a part is Draft, Ready for review or Agreed (`STATUS_TEXT`); the sidebar shows Not started / In
+  progress / Completed (all agreed). Editing an agreed part makes it a draft again.
+- **Numbers are positional and derived** ("Priority 3", "Outcome 2"), set by the order in the
+  list, which Move up / Move down changes. Objectives link to priorities and outcomes to
+  objectives and City Plan policies by id (checkboxes), so reordering doesn't break the links; the
+  "How they fit together" section of the document is built from them.
+- **The SWOT analysis is a source.** Points have stable ids (S1, W2…, never renumbered) and are
+  cited as "(SWOT analysis, W2)". The SWOT page shows where each is referenced (`vooCitedBy`).
+- **SWOT images** go under "About this analysis": a plain multipart form (`POST /swot/images`,
+  `_image`, `_alt` required, `_caption`), so it works without JavaScript. The kit parses only
+  urlencoded and JSON bodies, so `vooReadMultipart` reads it. Policy drafting's type checks and
+  5MB limit apply; files go to `.tmp/vision-images/` and only `{id, alt, caption, name, at, by}`
+  is in `swot.images`. They show on the SWOT page, in the SWOT source and in the document's
+  appendix. Removing one keeps the file, as a published version may still show it.
+- **`res.sendFile` needs `{ dotfiles: 'allow' }` for anything under `.tmp/`**, or it quietly
+  404s (both Policy drafting's and the SWOT image routes had this).
+- **One workspace template** (`workspace.html`, `vooWorkspace` / `vooSaveWorkspace`) for the
+  vision, a priority, an objective or an outcome: the draft on the left and, in a `.dlp-split`
+  with Policy drafting's pane chrome, tabs (links, `crTabs`) for Sources, Comments and Activity.
+  One form, `#voo-form`; everything in the right pane joins it with `form="voo-form"`, including
+  the source picker (`_viewSource`), so choosing a source saves the typing. The next status step is
+  the primary button and **Save draft** is always a secondary one; there is no "Reopen" button (by
+  request), as saving a change to an agreed part makes it a draft again. `_action` is `save`,
+  `review`, `agree`, `remove`, `add-indicator:<kind>`, `remove-indicator:<id>`, `comment`, `reply:<id>`, `resolve:<id>`,
+  `insert:<cite>` or `baseline:<ref>`.
+- **Sources** are built per kind by `vooSources` (`VOO_SOURCE_ORDER`): the SWOT, the vision,
+  the priorities, the objectives, the NPPF (Policy drafting's `NATIONAL_REQUIREMENTS`, now
+  exported), the London Plan (`LONDON_PLAN`), baseline data and two consultation summaries. A
+  block `{ref, label, text, cite}` is inserted as "(cite)": with JavaScript at the cursor
+  (`initInsertText`, whose status message is now taken from `data-dlp-insert-message`), without
+  it at the end on the server. "References in this draft" is derived by matching cites in the text.
+  An outcome's quantitative indicator can take a baseline figure from the baseline data ("Use as
+  baseline", into the indicator chosen in "Use baselines for" when there are several).
+- **An outcome has any number of indicators** (`outcome.indicators`, `VD.blankIndicator`), each
+  `quantitative` (unit, baseline, target, direction) or `qualitative` (a narrative: how it is
+  assessed, the starting point, what success looks like, by when). Both have a data source and an
+  optional link (`dataLink`, read by `g3ReadUrl` through `vooLink`; one that isn't a web address
+  stops anything but saving). Fields are `_ind-<indicator id>-<field>`; `_action`
+  `add-indicator:<kind>` and `remove-indicator:<id>`. `vooIndicatorView` shapes one for every
+  page. Indicators are numbered within their outcome in monitoring (M4.2).
+- **Every workspace has an inert "Invite collaborators" button**, as in Policy drafting and MODs.
+- **NPPF and London Plan references are real, with summarised wording; everything else is
+  invented**: the SWOT, drafts, baseline figures, consultation summaries, monitoring figures,
+  the "nationally prescribed metrics" (MHCLG hasn't published a list) and the data format. The
+  pages say so where it matters.
+- **Versions** are snapshots (`VD.snapshot`) of the SWOT, vision, priorities, objectives and
+  outcomes, with a purpose from `PURPOSES` (internal review, the three consultations in the new
+  system's names with their minimum lengths setting a closing date, Gateways 2 and 3). The draft
+  document and a version share `partials/document-body.html`, built by `vooDocument`.
+- **Monitoring reports** start from the template (`REPORT_SECTIONS`) plus the plan's outcomes'
+  indicators, keyed by indicator id, with figures planning data already knows filled in
+  (`MONITORING_FIGURES`). A qualitative indicator gets a rating (`VD.RATINGS`: On track, Some
+  progress, Not on track, Too early to say) and a narrative instead of a figure. The report's page
+  says "Check and submit".
+- **The nationally prescribed metrics are Table 3 of the plan-making reforms consultation**
+  (chapter 10, `VD.METRICS`, `METRICS_SOURCE_URL`): proposed, not yet prescribed. Names are the
+  table's own wording; the codes (HOU1, ECO1, ENV4…), units and `kind` are added for the prototype.
+  Minerals and waste metrics apply only to plans with minerals and waste policies, which the City
+  Plan hasn't (`PLAN_HAS_MINERALS_WASTE`), so they show as Not required. ENV4 and EOR1 are
+  qualitative (rating and narrative). A quantitative indicator can name a related metric
+  (`indicator.metric`); the adopted plan links five, and its tenth outcome (net zero buildings)
+  goes with ENV4.
+- **Submit monitoring data** (`/monitoring/submit-data/:vooDataYear`, `monitoring/data*.html`)
+  follows Create timetable: one table per year (standardised metrics by category, then each
+  outcome's indicators, then your own metrics), Add or Change to a page per row
+  (`rows/metric-<code>` or `rows/indicator-<id>`: reference, value or rating and narrative, notes,
+  entry date set on save), "Add a metric" for your own (`report.extras`), and the same export: a
+  zip of a data and a metadata CSV (`pmZip`, `pmCsv`) and a link that opens Check and Provide.
+  **It edits the same figures as the annual monitoring report**, so the two always agree; a
+  submitted year is read-only. The CSV format is illustrative. Each section has the
+  GOV.UK "Have you completed this section?" question; sending needs every section complete, every
+  figure entered and no "[placeholder]" left. Progress on an outcome (`vooProgress`) compares the
+  figure with a straight line from baseline to target: On track, Some progress or Not on track,
+  always written out. The check page previews the data and `/data.csv` downloads it; sending sets
+  a reference. Nothing is sent anywhere.
+- **Comments and assignees** stand in for collaboration: every comment is from Priya Shah, and a
+  "Prototype only" panel says so. The team is MODs' `TEAM`.
+
 ## Getting ready (Manage your plan; formerly "Make your plan")
 
 `/plan/manage/getting-ready` (`app/views/project-management/make-your-plan/`) is built

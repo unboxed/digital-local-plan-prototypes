@@ -1,0 +1,165 @@
+{% extends "vision/partials/layout.html" %}
+{% from "vision/partials/macros.html" import vooProgressTag %}
+
+{% set pageName = section.title + ": " + year.name + " monitoring report" %}
+
+{% macro valueRow(id, label, unit, entry) %}
+  {% set errorId = "value-" + id %}
+  <div class="dlp-voo-figure" id="{{ errorId }}-row">
+    <div class="dlp-voo-inline">
+      <div class="govuk-form-group {%- if errors[errorId] %} govuk-form-group--error{% endif %}">
+        <label class="govuk-label govuk-label--s" for="{{ errorId }}">{{ year.name }} figure{% if unit %} ({{ unit }}){% endif %}<span class="govuk-visually-hidden"> for {{ label }}</span></label>
+        {% if entry.fromData %}<div class="govuk-hint" id="{{ errorId }}-hint">From planning data. Check it before you submit.</div>{% endif %}
+        {% if errors[errorId] %}<p id="{{ errorId }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[errorId] }}</p>{% endif %}
+        <input class="govuk-input govuk-input--width-10 {%- if errors[errorId] %} govuk-input--error{% endif %}" id="{{ errorId }}" name="_value-{{ id }}" type="text" inputmode="decimal" spellcheck="false" value="{{ number(entry.value) }}" {%- if submitted %} disabled{% endif %}
+          {%- if entry.fromData or errors[errorId] %} aria-describedby="{% if entry.fromData %}{{ errorId }}-hint{% endif %}{% if errors[errorId] %} {{ errorId }}-error{% endif %}"{% endif %}>
+      </div>
+      <div class="govuk-form-group dlp-voo-grow">
+        <label class="govuk-label govuk-label--s" for="commentary-{{ id }}">Commentary (optional)<span class="govuk-visually-hidden"> for {{ label }}</span></label>
+        <textarea class="govuk-textarea" id="commentary-{{ id }}" name="_commentary-{{ id }}" rows="2" {%- if submitted %} disabled{% endif %}>{{ entry.commentary }}</textarea>
+      </div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% block main %}
+<a class="govuk-back-link" href="{{ VOO }}/monitoring/{{ report.id }}">Back to the {{ year.name }} report</a>
+<span class="govuk-caption-l">{{ year.name }} annual monitoring report</span>
+<h1 class="govuk-heading-l">{{ section.title }}</h1>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <p class="govuk-body">{{ section.hint }}</p>
+  </div>
+</div>
+
+<form method="post" action="{{ VOO }}/monitoring/{{ report.id }}/{{ section.id }}" novalidate>
+
+  {% if section.kind == "text" %}
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-two-thirds">
+        <div class="govuk-form-group {%- if errors.text %} govuk-form-group--error{% endif %}">
+          <label class="govuk-label govuk-label--s" for="text">{{ section.title }}</label>
+          {% if data.text and "[" in data.text %}<div class="govuk-hint" id="text-hint">Replace the template’s text in square brackets.</div>{% endif %}
+          {% if errors.text %}<p id="text-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.text }}</p>{% endif %}
+          <textarea class="govuk-textarea {%- if errors.text %} govuk-textarea--error{% endif %}" id="text" name="_text" rows="8" {%- if submitted %} disabled{% endif %}>{{ data.text }}</textarea>
+        </div>
+      </div>
+    </div>
+
+  {% elif section.kind == "outcomes" %}
+    {% for row in outcomeRows %}
+      <section class="dlp-voo-figure-card" aria-labelledby="outcome-{{ row.outcome.id }}">
+        <h2 class="govuk-heading-m govuk-!-margin-bottom-3" id="outcome-{{ row.outcome.id }}">{{ row.ref }}: {{ row.outcome.title }}</h2>
+        {% for ind in row.indicators %}
+          {% set indicator = ind.indicator %}
+          <div class="dlp-voo-indicator-entry">
+            <h3 class="govuk-heading-s govuk-!-margin-bottom-1">{{ ind.ref }}: {{ indicator.name or "Untitled indicator" }}
+              <strong class="govuk-tag govuk-tag--{{ 'blue' if indicator.quantitative else 'purple' }} govuk-!-margin-left-1">{{ indicator.kindText }}</strong>
+            </h3>
+            {% if indicator.quantitative %}
+              <dl class="dlp-voo-facts govuk-body-s">
+                <div><dt>Baseline</dt><dd>{{ indicator.baselineShow or "Not set" }}</dd></div>
+                <div><dt>Target</dt><dd>{{ indicator.targetShow or "Not set" }}</dd></div>
+                <div><dt>{{ ind.previousYear or "Last year" }}</dt><dd>{{ withUnit(ind.previous, indicator.unit) or "None" }}</dd></div>
+                <div><dt>Progress</dt><dd>{{ vooProgressTag(ind.progress) }}{% if ind.progress %} <span class="dlp-miq-muted">(expected about {{ ind.progress.expected }} by now)</span>{% endif %}</dd></div>
+              </dl>
+              {{ valueRow(indicator.id, ind.ref + " " + indicator.name, indicator.unit, ind.entry) }}
+            {% else %}
+              <dl class="dlp-voo-facts dlp-voo-facts--stacked govuk-body-s">
+                <div><dt>How it is assessed</dt><dd>{{ indicator.assessment or "Not set" }}</dd></div>
+                <div><dt>Starting point</dt><dd>{{ indicator.baselineShow or "Not set" }}</dd></div>
+                <div><dt>What success looks like</dt><dd>{{ indicator.targetShow or "Not set" }}</dd></div>
+                <div><dt>{{ ind.previousYear or "Last year" }}</dt><dd>{{ ind.previous or "None" }}</dd></div>
+              </dl>
+              {% set ratingId = "rating-" + indicator.id %}
+              {% set narrativeId = "commentary-" + indicator.id %}
+              <div class="govuk-form-group {%- if errors[ratingId] %} govuk-form-group--error{% endif %}" id="value-{{ indicator.id }}">
+                <fieldset class="govuk-fieldset" {%- if errors[ratingId] %} aria-describedby="{{ ratingId }}-error"{% endif %}>
+                  <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">How is it going in {{ year.name }}?<span class="govuk-visually-hidden"> {{ indicator.name }}</span></legend>
+                  {% if errors[ratingId] %}<p id="{{ ratingId }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[ratingId] }}</p>{% endif %}
+                  <div class="govuk-radios govuk-radios--small govuk-radios--inline" data-module="govuk-radios" id="{{ ratingId }}">
+                    {% for rating in ratings %}
+                      <div class="govuk-radios__item">
+                        <input class="govuk-radios__input" id="{{ ratingId }}{% if not loop.first %}-{{ loop.index }}{% endif %}" name="_rating-{{ indicator.id }}" type="radio" value="{{ rating }}" {%- if ind.entry.rating == rating %} checked{% endif %}{% if submitted %} disabled{% endif %}>
+                        <label class="govuk-label govuk-radios__label" for="{{ ratingId }}{% if not loop.first %}-{{ loop.index }}{% endif %}">{{ rating }}</label>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </fieldset>
+              </div>
+              <div class="govuk-form-group {%- if errors[narrativeId] %} govuk-form-group--error{% endif %}">
+                <label class="govuk-label govuk-label--s" for="{{ narrativeId }}">What this year’s assessment found<span class="govuk-visually-hidden"> for {{ indicator.name }}</span></label>
+                {% if errors[narrativeId] %}<p id="{{ narrativeId }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[narrativeId] }}</p>{% endif %}
+                <textarea class="govuk-textarea {%- if errors[narrativeId] %} govuk-textarea--error{% endif %}" id="{{ narrativeId }}" name="_commentary-{{ indicator.id }}" rows="5" {%- if submitted %} disabled{% endif %}{% if errors[narrativeId] %} aria-describedby="{{ narrativeId }}-error"{% endif %}>{{ ind.entry.commentary }}</textarea>
+              </div>
+            {% endif %}
+            <p class="govuk-body-s dlp-miq-muted govuk-!-margin-bottom-0">
+              Usually from:
+              {% if indicator.href %}<a class="govuk-link" href="{{ indicator.href }}" target="_blank" rel="noopener noreferrer">{{ indicator.dataSource or indicator.href }}<span class="govuk-visually-hidden"> (opens in a new tab)</span></a>{% else %}{{ indicator.dataSource or "not set" }}{% endif %}
+            </p>
+          </div>
+        {% endfor %}
+      </section>
+    {% endfor %}
+    <p class="govuk-body-s dlp-miq-muted">Progress on a figure is worked out when you save: a straight line from the baseline to the target, compared with this year’s figure. For a narrative, you choose how it is going.</p>
+
+  {% else %}
+    <p class="govuk-body-s dlp-miq-muted">
+      From Table 3 of the <a class="govuk-link" href="{{ metricsSourceUrl }}">plan-making reforms consultation</a>, proposed but not yet prescribed.
+      Minerals and waste metrics aren’t needed: the plan has no minerals and waste policies.
+      You can also enter these in <a class="govuk-link" href="{{ VOO }}/monitoring/submit-data/{{ year.id }}">Submit monitoring data</a>.
+    </p>
+    {% for metric in metricRows %}
+      <section class="dlp-voo-figure-card" aria-labelledby="metric-{{ metric.code }}">
+        <h2 class="govuk-heading-m govuk-!-margin-bottom-2" id="metric-{{ metric.code }}">{{ metric.code }}: {{ metric.name }}</h2>
+        {% if metric.related | length %}<p class="govuk-body-s dlp-miq-muted">Also measures {% for link in metric.related %}{{ link.label }}: {{ link.indicator.name }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+        {% if metric.quantitative %}
+          {{ valueRow(metric.code, metric.code + " " + metric.name, metric.unit, metric.entry) }}
+        {% else %}
+          {% set ratingId = "rating-" + metric.code %}
+          {% set narrativeId = "commentary-" + metric.code %}
+          <div class="govuk-form-group {%- if errors[ratingId] %} govuk-form-group--error{% endif %}" id="value-{{ metric.code }}">
+            <fieldset class="govuk-fieldset" {%- if errors[ratingId] %} aria-describedby="{{ ratingId }}-error"{% endif %}>
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">How is it going in {{ year.name }}?<span class="govuk-visually-hidden"> {{ metric.name }}</span></legend>
+              {% if errors[ratingId] %}<p id="{{ ratingId }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[ratingId] }}</p>{% endif %}
+              <div class="govuk-radios govuk-radios--small govuk-radios--inline" data-module="govuk-radios" id="{{ ratingId }}">
+                {% for rating in ratings %}
+                  <div class="govuk-radios__item">
+                    <input class="govuk-radios__input" id="{{ ratingId }}{% if not loop.first %}-{{ loop.index }}{% endif %}" name="_rating-{{ metric.code }}" type="radio" value="{{ rating }}" {%- if metric.entry.rating == rating %} checked{% endif %}{% if submitted %} disabled{% endif %}>
+                    <label class="govuk-label govuk-radios__label" for="{{ ratingId }}{% if not loop.first %}-{{ loop.index }}{% endif %}">{{ rating }}</label>
+                  </div>
+                {% endfor %}
+              </div>
+            </fieldset>
+          </div>
+          <div class="govuk-form-group {%- if errors[narrativeId] %} govuk-form-group--error{% endif %}">
+            <label class="govuk-label govuk-label--s" for="{{ narrativeId }}">Narrative<span class="govuk-visually-hidden"> for {{ metric.name }}</span></label>
+            {% if errors[narrativeId] %}<p id="{{ narrativeId }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[narrativeId] }}</p>{% endif %}
+            <textarea class="govuk-textarea {%- if errors[narrativeId] %} govuk-textarea--error{% endif %}" id="{{ narrativeId }}" name="_commentary-{{ metric.code }}" rows="5" {%- if submitted %} disabled{% endif %}{% if errors[narrativeId] %} aria-describedby="{{ narrativeId }}-error"{% endif %}>{{ metric.entry.commentary }}</textarea>
+          </div>
+        {% endif %}
+      </section>
+    {% endfor %}
+  {% endif %}
+
+  {% if not submitted %}
+    <div class="govuk-form-group">
+      <fieldset class="govuk-fieldset">
+        <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">Have you completed this section?</legend>
+        <div class="govuk-radios govuk-radios--inline" data-module="govuk-radios">
+          <div class="govuk-radios__item">
+            <input class="govuk-radios__input" id="done" name="_done" type="radio" value="yes" {%- if data.done %} checked{% endif %}>
+            <label class="govuk-label govuk-radios__label" for="done">Yes, I’ve completed this section</label>
+          </div>
+          <div class="govuk-radios__item">
+            <input class="govuk-radios__input" id="done-2" name="_done" type="radio" value="no" {%- if not data.done %} checked{% endif %}>
+            <label class="govuk-label govuk-radios__label" for="done-2">No, I’ll come back to it later</label>
+          </div>
+        </div>
+      </fieldset>
+    </div>
+    <button type="submit" class="govuk-button" data-module="govuk-button">Save and continue</button>
+  {% endif %}
+</form>
+{% endblock %}

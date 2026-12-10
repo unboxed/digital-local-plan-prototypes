@@ -1,0 +1,382 @@
+{#
+  The drafting workspace for the vision, a priority, an objective or a measurable outcome
+  (`kind`): the draft on the left, and on the right its sources, comments and activity, with the
+  shared resizable split (initSplitPane), after Policy drafting's draft page.
+
+  One form, #voo-form, holds the draft. Every control in the right-hand pane that changes
+  something (Insert reference, Use as baseline, comments) joins it with form="voo-form", so the
+  typing is saved first. `_action` is save, review, agree, remove, comment,
+  reply:<id>, resolve:<id>, insert:<cite> or baseline:<ref>. The tabs are links (crTabs).
+#}
+
+{% extends "vision/partials/layout.html" %}
+
+{% from "consultations/managing-responses/partials/macros.html" import crTabs %}
+{% from "vision/partials/macros.html" import vooStatusTag, vooSource %}
+
+{% set heading = label + (": " + item.title if item.title else "") if kind != "vision" else "Vision" %}
+{% set pageName = heading %}
+
+{% macro textField(id, name, labelText, value, hint, classes) %}
+  <div class="govuk-form-group {%- if errors[id] %} govuk-form-group--error{% endif %}">
+    <label class="govuk-label govuk-label--s" for="{{ id }}">{{ labelText }}</label>
+    {% if hint %}<div class="govuk-hint" id="{{ id }}-hint">{{ hint }}</div>{% endif %}
+    {% if errors[id] %}<p id="{{ id }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors[id] }}</p>{% endif %}
+    <input class="govuk-input {{ classes }} {%- if errors[id] %} govuk-input--error{% endif %}" id="{{ id }}" name="{{ name }}" type="text" value="{{ value }}"
+      {%- if hint or errors[id] %} aria-describedby="{% if hint %}{{ id }}-hint{% endif %}{% if errors[id] %} {{ id }}-error{% endif %}"{% endif %}>
+  </div>
+{% endmacro %}
+
+{% macro textArea(id, name, labelText, value, hint) %}
+  <div class="govuk-form-group">
+    <label class="govuk-label govuk-label--s" for="{{ id }}">{{ labelText }}</label>
+    {% if hint %}<div class="govuk-hint" id="{{ id }}-hint">{{ hint }}</div>{% endif %}
+    <textarea class="govuk-textarea" id="{{ id }}" name="{{ name }}" rows="4" {%- if hint %} aria-describedby="{{ id }}-hint"{% endif %}>{{ value }}</textarea>
+  </div>
+{% endmacro %}
+
+{% block main %}
+<span class="govuk-caption-l">{{ planTitle }}{% if kind != "vision" %}: {{ info.titlePlural | lower }}{% endif %}</span>
+<h1 class="govuk-heading-l govuk-!-margin-bottom-3">{{ heading }}</h1>
+
+<p class="govuk-body dlp-voo-meta">
+  {{ vooStatusTag(item.status) }}
+  {% if assignee %}<span>Assigned to <strong>{{ assignee.name }}</strong></span>{% endif %}
+  {% if item.updatedAt %}<span class="dlp-miq-muted">Last edited {{ date(item.updatedAt) }} by {{ item.updatedBy }}</span>{% endif %}
+  {# A placeholder, as in Policy drafting and MODs: it does nothing yet. #}
+  {{ govukButton({ text: "Invite collaborators", classes: "govuk-button--secondary govuk-!-margin-bottom-0 dlp-voo-invite", type: "button" }) }}
+</p>
+
+<div class="dlp-split dlp-pd-split dlp-voo-split"
+     data-dlp-split
+     data-dlp-split-key="voo-draft-sources"
+     data-dlp-split-min="35"
+     data-dlp-split-max="75"
+     data-dlp-split-default="55">
+
+  <section class="dlp-pw2-pane dlp-pd-pane" aria-labelledby="voo-draft-heading" data-dlp-split-pane="draft">
+    <div class="dlp-pw2-pane__heading">
+      <h2 class="govuk-heading-s dlp-pw2-pane__title" id="voo-draft-heading">Draft</h2>
+      <button type="button" class="dlp-pw2-pane__link dlp-pw2-pane__reopen" data-dlp-split-reopen="sources" hidden>
+        Show sources
+      </button>
+    </div>
+
+    <div class="dlp-pw2-pane__body">
+      <form method="post" action="{{ href }}" id="voo-form" novalidate>
+        <input type="hidden" name="_tab" value="{{ tab }}">
+        <input type="hidden" name="_source" value="{{ source.id }}">
+        {# Pressing Enter submits with the first button in the form: make that Save. #}
+        <button type="submit" name="_action" value="save" class="govuk-visually-hidden" tabindex="-1" aria-hidden="true">Save draft</button>
+
+        {% if kind == "vision" %}
+          <details class="govuk-details" {%- if not item.text %} open{% endif %}>
+            <summary class="govuk-details__summary">
+              <span class="govuk-details__summary-text">Prompts to help you write the vision</span>
+            </summary>
+            <div class="govuk-details__text">
+              <p class="govuk-body-s">From the GOV.UK guidance on <a class="govuk-link" href="{{ baseliningUrl }}">gathering baseline information</a>. You won’t have full answers to all of them.</p>
+              <ul class="govuk-list govuk-list--bullet govuk-body-s">
+                {% for prompt in prompts %}<li>{{ prompt }}</li>{% endfor %}
+              </ul>
+              <p class="govuk-body-s">
+                Keep it short: a few clear paragraphs, by theme or by place, that name the area’s own
+                places. Be ambitious, but realistic about what the plan can achieve
+                (<a class="govuk-link" href="{{ visionGuidanceUrl }}">guidance on preparing a vision</a>).
+              </p>
+            </div>
+          </details>
+        {% else %}
+          {{ textField("voo-title", "_title", "Outcome" if kind == "outcome" else "Title", item.title,
+            "A short statement of the change, for example “More affordable homes”" if kind == "outcome" else "", "") }}
+        {% endif %}
+
+        <div class="govuk-form-group">
+          <label class="govuk-label govuk-label--s" for="voo-text">
+            {%- if kind == "vision" %}Vision statement{% elif kind == "outcome" %}What it means{% else %}{{ info.title }} text{% endif -%}
+          </label>
+          <div class="govuk-hint" id="voo-text-hint">
+            Leave a blank line between paragraphs. Use the sources alongside to insert references where your cursor is.
+          </div>
+          <textarea class="govuk-textarea dlp-voo-text" id="voo-text" name="_text" rows="{{ 14 if kind == 'vision' else 7 }}" aria-describedby="voo-text-hint">{{ item.text }}</textarea>
+          <p class="govuk-body-s dlp-voo-inserted" role="status" data-dlp-insert-status data-dlp-insert-message="Reference added. Save to keep it."></p>
+        </div>
+
+        {% if references | length %}
+          <div class="dlp-voo-refs">
+            <h3 class="govuk-heading-s govuk-!-margin-bottom-1">References in this draft</h3>
+            <ul class="govuk-list govuk-body-s govuk-!-margin-bottom-0">
+              {% for reference in references %}
+                <li><a class="govuk-link" href="{{ reference.href }}">{{ reference.cite }}</a></li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if kind == "outcome" %}
+          {#
+            The indicators that measure the outcome: as many as it needs, each quantitative (a
+            figure with a baseline and target) or qualitative (a narrative). Fields are named
+            _ind-<indicator id>-<field>; Add and Remove are form actions, so typing is saved first.
+          #}
+          <div class="dlp-voo-indicators" id="indicators">
+            <h3 class="govuk-heading-s govuk-!-margin-bottom-1">How it will be measured</h3>
+            <p class="govuk-body-s dlp-miq-muted">Use as many indicators as the outcome needs. Some change is best measured by a figure; some is better described, in a short narrative each year.</p>
+            {% for indicator in indicators %}
+              {% set f = "ind-" + indicator.id + "-" %}
+              <fieldset class="govuk-fieldset dlp-voo-measure" id="indicator-{{ indicator.id }}">
+                <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
+                  Indicator {{ loop.index }} <strong class="govuk-tag govuk-tag--{{ 'blue' if indicator.quantitative else 'purple' }} govuk-!-margin-left-1">{{ indicator.kindText }}</strong>
+                </legend>
+                {{ textField(f + "name", "_" + f + "name", "Indicator", indicator.name,
+                  "What is counted, for example “Net additional homes completed since 2025/26”" if indicator.quantitative else "What is assessed, for example “Quality of walking and cycling routes”", "") }}
+                {% if indicator.quantitative %}
+                  <div class="govuk-form-group">
+                    <label class="govuk-label govuk-label--s" for="{{ f }}metric">Related standardised metric (optional)</label>
+                    <div class="govuk-hint" id="{{ f }}metric-hint">If this indicator is, or is close to, one of the metrics every authority reports</div>
+                    <select class="govuk-select" id="{{ f }}metric" name="_{{ f }}metric" aria-describedby="{{ f }}metric-hint">
+                      <option value="">None</option>
+                      {% for metric in metrics %}<option value="{{ metric.code }}" {%- if indicator.metric == metric.code %} selected{% endif %}>{{ metric.code }}: {{ metric.name }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  {{ textField(f + "unit", "_" + f + "unit", "Unit", indicator.unit, "For example homes, %, sq m", "govuk-input--width-10") }}
+                  <div class="dlp-voo-inline">
+                    {{ textField(f + "baselineValue", "_" + f + "baselineValue", "Baseline", indicator.baselineValue, "", "govuk-input--width-10") }}
+                    {{ textField(f + "baselineYear", "_" + f + "baselineYear", "Year of baseline", indicator.baselineYear, "", "govuk-input--width-4") }}
+                  </div>
+                  {{ textField(f + "baselineSource", "_" + f + "baselineSource", "Source of the baseline", indicator.baselineSource, "Choose “Use as baseline” on a figure in the baseline data to fill these in", "") }}
+                  <div class="dlp-voo-inline">
+                    {{ textField(f + "targetValue", "_" + f + "targetValue", "Target", indicator.targetValue, "", "govuk-input--width-10") }}
+                    {{ textField(f + "targetYear", "_" + f + "targetYear", "By", indicator.targetYear, "", "govuk-input--width-4") }}
+                  </div>
+                  <div class="govuk-form-group">
+                    <fieldset class="govuk-fieldset">
+                      <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Success means the figure</legend>
+                      <div class="govuk-radios govuk-radios--small govuk-radios--inline" data-module="govuk-radios">
+                        <div class="govuk-radios__item">
+                          <input class="govuk-radios__input" id="{{ f }}direction" name="_{{ f }}direction" type="radio" value="increase" {%- if indicator.direction != "decrease" %} checked{% endif %}>
+                          <label class="govuk-label govuk-radios__label" for="{{ f }}direction">Goes up</label>
+                        </div>
+                        <div class="govuk-radios__item">
+                          <input class="govuk-radios__input" id="{{ f }}direction-2" name="_{{ f }}direction" type="radio" value="decrease" {%- if indicator.direction == "decrease" %} checked{% endif %}>
+                          <label class="govuk-label govuk-radios__label" for="{{ f }}direction-2">Goes down</label>
+                        </div>
+                      </div>
+                    </fieldset>
+                  </div>
+                {% else %}
+                  {{ textArea(f + "assessment", "_" + f + "assessment", "How it will be assessed", indicator.assessment, "Who looks at what, and how, each year. For example, an annual audit against the Healthy Streets Indicators, written up with photographs.") }}
+                  {{ textArea(f + "baselineText", "_" + f + "baselineText", "Starting point", indicator.baselineText, "Where things are now, and what that’s based on.") }}
+                  {{ textArea(f + "targetText", "_" + f + "targetText", "What success looks like", indicator.targetText, "") }}
+                  {{ textField(f + "targetYear", "_" + f + "targetYear", "By", indicator.targetYear, "", "govuk-input--width-4") }}
+                {% endif %}
+                {{ textField(f + "dataSource", "_" + f + "dataSource", "Where the " + ("figure" if indicator.quantitative else "evidence") + " will come from each year", indicator.dataSource, "", "") }}
+                {{ textField(f + "dataLink", "_" + f + "dataLink", "Link to it (optional)", indicator.dataLink, "A web address, for example https://www.planning.data.gov.uk", "") }}
+                {% if indicator.href %}<p class="govuk-body-s"><a class="govuk-link" href="{{ indicator.href }}" target="_blank" rel="noopener noreferrer">Open the link<span class="govuk-visually-hidden"> for {{ indicator.name or "this indicator" }} (opens in a new tab)</span></a></p>{% endif %}
+                <button type="submit" name="_action" value="remove-indicator:{{ indicator.id }}" class="dlp-ce-link-button dlp-voo-remove">Remove this indicator<span class="govuk-visually-hidden">: {{ indicator.name }}</span></button>
+              </fieldset>
+            {% else %}
+              <p class="govuk-body">No indicators yet. An outcome needs at least one, so progress can be monitored.</p>
+            {% endfor %}
+            <div class="govuk-button-group">
+              <button type="submit" name="_action" value="add-indicator:quantitative" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">Add a quantitative indicator</button>
+              <button type="submit" name="_action" value="add-indicator:qualitative" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">Add a qualitative indicator</button>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if kind == "objective" or kind == "outcome" %}
+          {% set options = priorityOptions if kind == "objective" else objectiveOptions %}
+          {% set field = "_priorities" if kind == "objective" else "_objectives" %}
+          <div class="govuk-form-group">
+            <fieldset class="govuk-fieldset">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
+                {{ "Which priorities does this objective help deliver?" if kind == "objective" else "Which objectives does this outcome measure?" }}
+              </legend>
+              {% if options | length %}
+                <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
+                  {% for option in options %}
+                    <div class="govuk-checkboxes__item">
+                      <input class="govuk-checkboxes__input" id="voo-link-{{ option.value }}" name="{{ field }}" type="checkbox" value="{{ option.value }}" {%- if option.checked %} checked{% endif %}>
+                      <label class="govuk-label govuk-checkboxes__label" for="voo-link-{{ option.value }}">{{ option.text }}</label>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="govuk-body-s dlp-miq-muted">There are none yet.</p>
+              {% endif %}
+            </fieldset>
+          </div>
+        {% endif %}
+
+        {% if kind == "outcome" %}
+          {% set ticked = policyOptions | selectattr("checked") | list %}
+          <details class="govuk-details" {%- if not ticked | length %} open{% endif %}>
+            <summary class="govuk-details__summary">
+              <span class="govuk-details__summary-text">Policies that deliver this outcome ({{ ticked | length }})</span>
+            </summary>
+            <div class="govuk-details__text">
+              <div class="govuk-checkboxes govuk-checkboxes--small dlp-voo-policies" data-module="govuk-checkboxes">
+                {% for option in policyOptions %}
+                  <div class="govuk-checkboxes__item">
+                    <input class="govuk-checkboxes__input" id="voo-policy-{{ option.value }}" name="_policies" type="checkbox" value="{{ option.value }}" {%- if option.checked %} checked{% endif %}>
+                    <label class="govuk-label govuk-checkboxes__label" for="voo-policy-{{ option.value }}">{{ option.text }}</label>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </details>
+        {% endif %}
+
+        {% if kind == "priority" or kind == "objective" %}
+          <p class="govuk-body-s">
+            <strong>{{ "Delivered by" if kind == "priority" else "Measured by" }}:</strong>
+            {% for link in deliveredBy %}<a class="govuk-link" href="{{ link.href }}">{{ link.label }}</a>{% if not loop.last %}; {% endif %}{% else %}<span class="dlp-miq-muted">{{ "no objectives yet" if kind == "priority" else "no measurable outcomes yet" }}</span>{% endfor %}
+          </p>
+        {% endif %}
+
+        <div class="govuk-form-group">
+          <label class="govuk-label govuk-label--s" for="voo-assignee">Assigned to</label>
+          <select class="govuk-select" id="voo-assignee" name="_assignee">
+            {% for member in team %}
+              <option value="{{ member.id }}" {%- if member.id == item.assignee %} selected{% endif %}>{{ member.name }}, {{ member.role }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        {# The next step is the primary button; Save draft is always there as a secondary one. #}
+        <div class="govuk-button-group">
+          {% if item.status == "draft" %}
+            <button type="submit" name="_action" value="review" class="govuk-button" data-module="govuk-button">Send for review</button>
+            <button type="submit" name="_action" value="agree" class="govuk-button govuk-button--secondary" data-module="govuk-button">Agree</button>
+          {% elif item.status == "review" %}
+            <button type="submit" name="_action" value="agree" class="govuk-button" data-module="govuk-button">Agree</button>
+          {% endif %}
+          <button type="submit" name="_action" value="save" class="govuk-button govuk-button--secondary" data-module="govuk-button">Save draft</button>
+        </div>
+        {% if kind != "vision" %}
+          <p class="govuk-body-s">
+            <button type="submit" name="_action" value="remove" class="dlp-ce-link-button dlp-voo-remove">Remove this {{ info.name }}</button>
+          </p>
+        {% endif %}
+      </form>
+    </div>
+  </section>
+
+  <div class="dlp-split__divider"
+       role="separator"
+       tabindex="0"
+       aria-orientation="vertical"
+       aria-label="Resize the draft and sources panels"
+       aria-valuemin="35"
+       aria-valuemax="75"
+       aria-valuenow="55"
+       data-dlp-split-divider></div>
+
+  <section class="dlp-pw2-pane dlp-pd-pane dlp-voo-side" aria-labelledby="voo-side-heading" data-dlp-split-pane="sources">
+    <div class="dlp-pw2-pane__heading">
+      <h2 class="govuk-heading-s dlp-pw2-pane__title" id="voo-side-heading">Sources and discussion</h2>
+      <button type="button" class="dlp-pw2-pane__close" data-dlp-split-close="sources">
+        <span aria-hidden="true">&#10005;</span>
+        <span class="govuk-visually-hidden">Close the sources panel</span>
+      </button>
+    </div>
+
+    <div class="dlp-pw2-pane__body">
+      {{ crTabs("About " + heading, tabs) }}
+
+      {% if tab == "sources" %}
+        {# The picker joins the draft form, so choosing a source saves the typing first rather
+           than losing it. It loads as soon as it changes (initAutosubmit); View is the
+           no-JavaScript fallback. #}
+        <div class="dlp-pd-viewer__picker" data-dlp-autosubmit>
+          <label class="govuk-label govuk-!-font-weight-bold govuk-!-margin-0" for="voo-source">Source:</label>
+          <select class="govuk-select dlp-pd-viewer__select" id="voo-source" name="_viewSource" form="voo-form">
+            {% for candidate in sources %}
+              <option value="{{ candidate.id }}" {%- if candidate.id == source.id %} selected{% endif %}>{{ candidate.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" form="voo-form" name="_action" value="save" class="govuk-button govuk-button--secondary govuk-!-margin-0 dlp-pd-viewer__go" data-module="govuk-button">View</button>
+        </div>
+        {% set quantitative = indicators | selectattr("quantitative") | list if kind == "outcome" else [] %}
+        {% if kind == "outcome" and source.id == "baseline" and quantitative | length > 1 %}
+          <div class="govuk-form-group govuk-!-margin-top-3">
+            <label class="govuk-label govuk-label--s" for="voo-baseline-for">Use baselines for</label>
+            <select class="govuk-select" id="voo-baseline-for" name="_baselineFor" form="voo-form">
+              {% for indicator in quantitative %}<option value="{{ indicator.id }}">{{ indicator.name or "Indicator " + loop.index }}</option>{% endfor %}
+            </select>
+          </div>
+        {% endif %}
+        <div class="dlp-voo-source">
+          {{ vooSource(source, { editable: true, baseline: kind == "outcome" and source.id == "baseline" }) }}
+        </div>
+
+      {% elif tab == "comments" %}
+        <div class="govuk-form-group {%- if errors.comment %} govuk-form-group--error{% endif %}">
+          <label class="govuk-label govuk-label--s" for="comment">Add a comment</label>
+          {% if errors.comment %}<p id="comment-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.comment }}</p>{% endif %}
+          <textarea class="govuk-textarea {%- if errors.comment %} govuk-textarea--error{% endif %}" id="comment" name="_comment" rows="3" form="voo-form" {%- if errors.comment %} aria-describedby="comment-error"{% endif %}></textarea>
+        </div>
+        <button type="submit" form="voo-form" name="_action" value="comment" class="govuk-button govuk-button--secondary" data-module="govuk-button">Post comment</button>
+
+        {% for comment in item.comments %}
+          {% set replyError = errors['reply-' + comment.id] %}
+          <article class="dlp-ce-comment {%- if comment.resolved %} dlp-ce-comment--resolved{% endif %}" id="comment-{{ comment.id }}" tabindex="-1">
+            <header class="dlp-ce-comment__header">
+              <p class="dlp-ce-comment__meta">
+                <strong class="dlp-ce-comment__author">{{ comment.author }}</strong>
+                <span class="dlp-ce-comment__date">{{ date(comment.at) }}</span>
+              </p>
+              {% if comment.resolved %}<strong class="govuk-tag govuk-tag--green">Resolved</strong>{% endif %}
+            </header>
+            <p class="govuk-body dlp-ce-comment__text">{{ comment.text }}</p>
+            {% for reply in comment.replies %}
+              <div class="dlp-ce-reply">
+                <p class="dlp-ce-comment__meta">
+                  <strong class="dlp-ce-comment__author">{{ reply.author }}</strong>
+                  <span class="dlp-ce-comment__date">{{ date(reply.at) }}</span>
+                </p>
+                <p class="govuk-body-s govuk-!-margin-bottom-0">{{ reply.text }}</p>
+              </div>
+            {% endfor %}
+            {% if not comment.resolved %}
+              <div class="dlp-ce-comment__actions">
+                <button type="submit" form="voo-form" name="_action" value="resolve:{{ comment.id }}" class="dlp-ce-link-button">Resolve comment<span class="govuk-visually-hidden"> from {{ comment.author }}</span></button>
+              </div>
+              <details class="govuk-details dlp-ce-reply-form" {%- if replyError %} open{% endif %}>
+                <summary class="govuk-details__summary">
+                  <span class="govuk-details__summary-text">Reply<span class="govuk-visually-hidden"> to {{ comment.author }}</span></span>
+                </summary>
+                <div class="govuk-details__text">
+                  <div class="govuk-form-group {%- if replyError %} govuk-form-group--error{% endif %}">
+                    <label class="govuk-label govuk-label--s" for="reply-{{ comment.id }}">Your reply</label>
+                    {% if replyError %}<p id="reply-{{ comment.id }}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ replyError }}</p>{% endif %}
+                    <textarea class="govuk-textarea {%- if replyError %} govuk-textarea--error{% endif %}" id="reply-{{ comment.id }}" name="_reply-{{ comment.id }}" rows="3" form="voo-form" {%- if replyError %} aria-describedby="reply-{{ comment.id }}-error"{% endif %}></textarea>
+                  </div>
+                  <button type="submit" form="voo-form" name="_action" value="reply:{{ comment.id }}" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">Post reply</button>
+                </div>
+              </details>
+            {% endif %}
+          </article>
+        {% else %}
+          <p class="govuk-body">No comments yet.</p>
+        {% endfor %}
+
+        {{ appHandoff({ text: "In the real service, colleagues would be notified of new comments, and could comment from their own accounts. Here, every comment you post is from Priya Shah." }) }}
+
+      {% else %}
+        {% if activity | length %}
+          <ul class="govuk-list dlp-voo-activity">
+            {% for entry in activity %}
+              <li class="govuk-body-s"><strong>{{ entry.by }}</strong> <span class="dlp-miq-muted">{{ date(entry.at) }}</span><br>{{ entry.action }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="govuk-body">Nothing has happened to this yet.</p>
+        {% endif %}
+        <p class="govuk-body-s"><a class="govuk-link" href="{{ VOO }}/history">See the history of the whole document</a></p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

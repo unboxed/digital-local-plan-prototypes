@@ -2538,7 +2538,7 @@ function initInsertText (button) {
     target.dataset.dlpInsertUsed = 'true'
     target.dispatchEvent(new Event('input', { bubbles: true }))
     const status = target.form && target.form.querySelector('[data-dlp-insert-status]')
-    if (status) status.textContent = 'Added to your response. Save it to keep the change.'
+    if (status) status.textContent = status.getAttribute('data-dlp-insert-message') || 'Added to your response. Save it to keep the change.'
   })
 }
 
