@@ -356,7 +356,7 @@
 }
 
 .dlp-voo-chart__bar:hover .dlp-voo-chart__mark {
-  fill: govuk-colour("dark-blue");
+  fill: govuk-colour("blue", $variant: "shade-50");
 }
 
 .dlp-voo-chart__value,
