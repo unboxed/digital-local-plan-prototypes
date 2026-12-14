@@ -7,25 +7,19 @@
 <span class="govuk-caption-l">{{ planTitle }}</span>
 <h1 class="govuk-heading-l">Vision, objectives and outcomes</h1>
 
-<div class="govuk-grid-row">
-  <div class="govuk-grid-column-two-thirds">
-    <p class="govuk-body">
-      Work on the parts in any order and come back to them as often as you need to. The whole
-      thing is always one document: you can
-      <a class="govuk-link" href="{{ VOO }}/document">view it as a draft</a> or
-      <a class="govuk-link" href="{{ VOO }}/publish">publish or share a version</a> at any time.
-    </p>
-    {% if adopted %}
+{% if adopted %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
       <div class="govuk-inset-text">
-        The plan was adopted on 16 October 2028. Every part is agreed. You can now
-        <a class="govuk-link" href="{{ VOO }}/monitoring">prepare annual monitoring reports</a> against the outcomes.
+        The City Plan 2024 was adopted on 3 December 2026. You can now
+        <a class="govuk-link" href="{{ VOO }}/monitoring">prepare annual monitoring reports</a>.
       </div>
-    {% endif %}
+    </div>
   </div>
-</div>
+{% endif %}
 
 <table class="govuk-table">
-  <caption class="govuk-table__caption govuk-table__caption--m">The parts of the document</caption>
+  <caption class="govuk-table__caption govuk-table__caption--m">Contents</caption>
   <thead class="govuk-table__head">
     <tr class="govuk-table__row">
       <th scope="col" class="govuk-table__header">Part</th>
@@ -67,7 +61,7 @@
 </table>
 
 <div class="govuk-grid-row">
-  <div class="govuk-grid-column-one-half">
+  <div class="govuk-grid-column-two-thirds">
     <h2 class="govuk-heading-m">Latest version</h2>
     {% if latestVersion %}
       <p class="govuk-body">
@@ -78,19 +72,6 @@
       <p class="govuk-body">Nothing has been published or shared yet.</p>
     {% endif %}
     <p class="govuk-body">{{ counts.openComments }} open {{ "comment" if counts.openComments == 1 else "comments" }} across the document.</p>
-  </div>
-  <div class="govuk-grid-column-one-half">
-    <h2 class="govuk-heading-m">Recent activity</h2>
-    {% if recent | length %}
-      <ul class="govuk-list govuk-body-s">
-        {% for entry in recent %}
-          <li><strong>{{ entry.by }}</strong>, {{ date(entry.at) }}: {% if entry.link %}<a class="govuk-link" href="{{ entry.link.href }}">{{ entry.action }}</a>{% else %}{{ entry.action }}{% endif %}</li>
-        {% endfor %}
-      </ul>
-      <p class="govuk-body-s"><a class="govuk-link" href="{{ VOO }}/history">See all activity</a></p>
-    {% else %}
-      <p class="govuk-body">Nothing yet.</p>
-    {% endif %}
   </div>
 </div>
 {% endblock %}

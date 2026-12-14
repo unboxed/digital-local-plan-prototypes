@@ -10554,9 +10554,9 @@ function buildVooSidebar (state, active) {
       items: [
         link('overview', 'Overview', VOO + '/overview'),
         link('swot', 'SWOT analysis', VOO + '/swot', statuses.swot),
-        link('vision', 'Vision', VOO + '/vision', statuses.vision),
         link('priorities', 'Priorities', VOO + '/priorities', statuses.priorities),
         link('objectives', 'Objectives', VOO + '/objectives', statuses.objectives),
+        link('vision', 'Vision', VOO + '/vision', statuses.vision),
         link('outcomes', 'Measurable outcomes (' + state.outcomes.length + ' of ' + VD.MAX_OUTCOMES + ')', VOO + '/outcomes', statuses.outcomes)
       ]
     },
@@ -10572,8 +10572,8 @@ function buildVooSidebar (state, active) {
       heading: 'Monitor',
       items: [
         link('monitoring', 'Annual monitoring reports', VOO + '/monitoring'),
-        // Not built yet, by request: the link opens a page saying so.
-        link('submit-data', 'Submit monitoring data', VOO + '/monitoring/submit-data')
+        link('submit-data', 'Submit monitoring data', VOO + '/monitoring/submit-data'),
+        link('maps', 'Spatial monitoring', VOO + '/monitoring/maps')
       ]
     },
     { items: [link('history', 'History', VOO + '/history')] }
@@ -10666,8 +10666,9 @@ const VOO_SOURCE_ORDER = {
   outcome: ['baseline', 'objectives', 'priorities', 'vision', 'nppf', 'london-plan', 'swot', 'plan-content-responses']
 }
 
-function vooSources (state, kind) {
-  const all = {
+// Every source, by id.
+function vooAllSources (state) {
+  return {
     swot: vooSwotSource(state.swot),
     vision: vooVisionSource(state.vision),
     priorities: vooListSource(state, 'priority'),
@@ -10678,6 +10679,10 @@ function vooSources (state, kind) {
     'scoping-summary': VD.SCOPING_SUMMARY,
     'plan-content-responses': VD.PLAN_CONTENT_RESPONSES
   }
+}
+
+function vooSources (state, kind) {
+  const all = vooAllSources(state)
   return VOO_SOURCE_ORDER[kind].map(id => all[id])
 }
 
@@ -10811,8 +10816,7 @@ router.get(VOO + '/overview', (req, res) => {
       openComments
     },
     latestVersion: state.versions[state.versions.length - 1] || null,
-    purposeText: Object.fromEntries(VD.PURPOSES.map(purpose => [purpose.value, purpose.text])),
-    recent: state.history.slice(-5).reverse().map(entry => Object.assign({ link: vooFindKey(state, entry.item) }, entry))
+    purposeText: Object.fromEntries(VD.PURPOSES.map(purpose => [purpose.value, purpose.text]))
   })
 })
 
@@ -11244,6 +11248,30 @@ function vooSaveWorkspace (req, res, kind, item) {
   res.redirect(back())
 }
 
+// A source on its own page, for "View in new window" in the workspace's sources pane. Read-only:
+// inserting a reference happens in the workspace. `_for` keeps the picker to the sources of the
+// part being drafted (vision, priority, objective or outcome).
+// The picker on that page submits ?_source=; send it to the source's own address.
+router.get(VOO + '/sources', (req, res) => {
+  const query = VOO_SOURCE_ORDER[req.query._for] ? '?_for=' + req.query._for : ''
+  res.redirect(VOO + '/sources/' + encodeURIComponent(String(req.query._source || 'swot')) + query)
+})
+
+router.get(VOO + '/sources/:vooSource', (req, res) => {
+  const state = getVision(req)
+  const all = vooAllSources(state)
+  const source = all[req.params.vooSource]
+  if (!source) return res.redirect(VOO + '/overview')
+  const kind = VOO_SOURCE_ORDER[req.query._for] ? req.query._for : null
+  res.render('vision/source', {
+    VOO,
+    planTitle: VD.PLAN_TITLE,
+    source,
+    kind,
+    sources: kind ? vooSources(state, kind) : Object.values(all)
+  })
+})
+
 router.get(VOO + '/vision', (req, res) => vooWorkspace(req, res, 'vision', getVision(req).vision))
 router.post(VOO + '/vision', (req, res) => vooSaveWorkspace(req, res, 'vision', getVision(req).vision))
 
@@ -11516,13 +11544,228 @@ function vooReportData (state, report, year) {
   return rows
 }
 
+// --- "View detail" in the annual monitoring report ---
+//
+// Charts and tables behind each outcome, after Southampton's Authority Monitoring Report 2024/25.
+// Bar charts are drawn as inline SVG from the geometry worked out here (vooBarChart), so the
+// template only places what it's given; every chart also has its figures in a table. Shares
+// (density bands, how people travel) are stacked bars built from plain HTML. History before the
+// monitoring years is VD.DETAIL; the monitoring years are read from the reports, so a figure
+// changed in the report or in Submit monitoring data changes its chart too.
+
+const VOO_STACK_COLOURS = ['#1d70b8', '#f47738', '#00703c', '#912b88']
+const VOO_DENSITY_COLOURS = ['#9ecae1', '#6baed6', '#3182bd', '#08519c', '#08306b']
+
+// A round step for about four gridlines up to `value`: 1, 2 or 5 times a power of ten.
+function vooNiceStep (value) {
+  if (!(value > 0)) return 1
+  const raw = value / 4
+  const power = Math.pow(10, Math.floor(Math.log10(raw)))
+  return [1, 2, 5, 10].map(step => step * power).find(candidate => candidate >= raw)
+}
+
+function vooCompact (value) {
+  if (Math.abs(value) >= 1000000) return vooNumber(Math.round(value / 100000) / 10) + 'm'
+  if (Math.abs(value) >= 10000) return vooNumber(Math.round(value / 1000)) + 'k'
+  return vooNumber(Math.round(value * 10) / 10)
+}
+
+// A single-series bar chart: bars rounded at the top and anchored to the baseline, a recessive
+// grid, an optional dashed reference line (a target, or what's needed each year) and a value
+// label on the last bar only.
+function vooBarChart (spec) {
+  const width = 640
+  const height = 260
+  const left = 56
+  const right = 16
+  const top = 28
+  const bottom = 40
+  const plotW = width - left - right
+  const plotH = height - top - bottom
+  const values = spec.bars.map(bar => bar.value).concat(spec.reference ? [spec.reference.value] : [])
+  const step = vooNiceStep(Math.max(...values, 0) * 1.08)
+  const max = step * Math.ceil(Math.max(...values, 0) * 1.08 / step)
+  const baseline = top + plotH
+  const y = value => baseline - (value / max) * plotH
+  const slot = plotW / spec.bars.length
+  const barW = Math.min(44, slot * 0.62)
+  const short = spec.bars.length > 7
+  const bars = spec.bars.map((bar, index) => {
+    const x = left + slot * index + (slot - barW) / 2
+    const h = Math.max(0, baseline - y(bar.value))
+    const r = Math.min(4, h / 2, barW / 2)
+    const yTop = baseline - h
+    const path = h <= 0 ? '' : 'M' + x + ',' + baseline + ' V' + (yTop + r) + ' Q' + x + ',' + yTop + ' ' + (x + r) + ',' + yTop +
+      ' H' + (x + barW - r) + ' Q' + (x + barW) + ',' + yTop + ' ' + (x + barW) + ',' + (yTop + r) + ' V' + baseline + ' Z'
+    return Object.assign({}, bar, {
+      path,
+      hitX: left + slot * index,
+      hitW: slot,
+      cx: x + barW / 2,
+      labelY: yTop - 6,
+      axisLabel: short ? String(bar.label).replace(/^20(\d\d\/)/, '$1') : bar.label,
+      valueText: vooWithUnit(Math.round(bar.value * 10) / 10, spec.unit),
+      last: index === spec.bars.length - 1
+    })
+  })
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, index) => ({ y: y(step * index), label: vooCompact(step * index) }))
+  return Object.assign({}, spec, {
+    kind: 'bars',
+    width,
+    height,
+    left,
+    right: width - right,
+    baseline,
+    bars,
+    ticks,
+    reference: spec.reference ? Object.assign({ y: y(spec.reference.value) }, spec.reference) : null,
+    tableHead: ['Year', 'Value'],
+    tableRows: bars.map(bar => [bar.label, bar.valueText])
+  })
+}
+
+function vooStacked (spec) {
+  return Object.assign({ kind: 'stacked' }, spec, {
+    tableHead: ['Year'].concat(spec.categories),
+    tableRows: spec.rows.map(row => [row.label].concat(row.values.map(value => value + '%'))),
+    rows: spec.rows.map(row => ({
+      label: row.label,
+      segments: row.values.map((value, index) => ({ name: spec.categories[index], value, colour: spec.colours[index] })).filter(segment => segment.value > 0)
+    }))
+  })
+}
+
+// The reports up to and including this one, oldest first.
+function vooReportsTo (state, report) {
+  return state.reports.filter(candidate => candidate.id <= report.id).sort((a, b) => a.id < b.id ? -1 : 1)
+}
+
+function vooYearName (id) {
+  const year = vooYear(id)
+  return year ? year.name : id
+}
+
+function vooOutcomeDetail (state, report, outcomeRow) {
+  const blocks = []
+  const reports = vooReportsTo(state, report)
+  const outcomeValue = (candidate, id) => vooParse((candidate.sections.outcomes.values[id] || {}).value)
+  const metricValue = (candidate, code) => vooParse((candidate.sections.metrics.values[code] || {}).value)
+  const upTo = rows => rows.filter(row => !vooYear(row[0]) || row[0] <= report.id)
+  const outcomeId = outcomeRow.outcome.id
+
+  // Outcome-specific charts and tables, after the Southampton report.
+  if (outcomeId === 'm2') {
+    const bars = VD.DETAIL.homesByYear.map(([label, value]) => ({ label, value }))
+    reports.forEach(candidate => {
+      const value = metricValue(candidate, 'HOU1')
+      if (!Number.isNaN(value)) bars.push({ label: vooYearName(candidate.id), value })
+    })
+    blocks.push(vooBarChart({ id: outcomeId + '-annual', title: 'New homes completed each year (net)', unit: 'homes', bars, reference: { value: 114, label: 'Needed each year: 114' }, source: 'Completions recorded from planning applications. Before 2028/29 from the City Corporation’s monitoring.' }))
+    blocks.push({
+      kind: 'table',
+      title: 'Homes completed on large and small sites (net)',
+      head: ['Year', 'Large sites (10 or more homes)', 'Small sites', 'Total'],
+      numeric: true,
+      rows: upTo(VD.DETAIL.homesBySiteSize).map(([label, large, small]) => [vooYearName(label), vooNumber(large), vooNumber(small), vooNumber(large + small)])
+    })
+    const density = Object.keys(VD.DETAIL.density).filter(id => id <= report.id)
+    if (density.length) {
+      blocks.push(vooStacked({
+        id: outcomeId + '-density',
+        title: 'Density of new homes on schemes of 5 or more homes (%)',
+        categories: VD.DETAIL.densityBands,
+        colours: VOO_DENSITY_COLOURS,
+        rows: density.map(id => ({ label: vooYearName(id), values: VD.DETAIL.density[id] })),
+        note: 'Dwellings per hectare (dph). Purpose-built student accommodation is left out.'
+      }))
+    }
+  }
+  if (outcomeId === 'm3') {
+    blocks.push({
+      kind: 'table',
+      title: 'Affordable homes completed, by tenure',
+      head: ['Year'].concat(VD.DETAIL.affordableTenures, ['Total']),
+      numeric: true,
+      rows: upTo(VD.DETAIL.affordable).map(([label, ...values]) => [vooYearName(label)].concat(values.map(vooNumber), [vooNumber(values.reduce((a, b) => a + b, 0))]))
+    })
+  }
+  if (outcomeId === 'm1') {
+    const bars = VD.DETAIL.officeByYear.map(([label, value]) => ({ label, value }))
+    let cumulative = VD.DETAIL.officeByYear.reduce((total, [, value]) => total + value, 0)
+    reports.forEach(candidate => {
+      const value = outcomeValue(candidate, 'm1-1')
+      if (Number.isNaN(value)) return
+      bars.push({ label: vooYearName(candidate.id), value: value - cumulative })
+      cumulative = value
+    })
+    blocks.push(vooBarChart({ id: outcomeId + '-annual', title: 'Office floorspace completed each year (net)', unit: 'sq m', bars, reference: { value: 80000, label: 'Needed each year: 80,000' }, source: 'Worked out from the cumulative figure reported each year.' }))
+    const floorspace = VD.DETAIL.floorspace[report.id]
+    if (floorspace) {
+      blocks.push({
+        kind: 'table',
+        title: 'Floorspace completed in ' + vooYearName(report.id) + ', by type (sq m, net)',
+        head: ['Type', 'Completed', 'Annual target'],
+        numeric: true,
+        rows: VD.DETAIL.floorspaceTypes.map(([type, target], index) => [type, vooNumber(floorspace[index]), target ? vooNumber(target) : 'No target'])
+      })
+    }
+  }
+  if (outcomeId === 'm5') {
+    blocks.push(vooStacked({
+      id: outcomeId + '-modes',
+      title: 'How people travel into the City in the morning peak (%)',
+      categories: VD.DETAIL.modes,
+      colours: VOO_STACK_COLOURS,
+      rows: upTo(VD.DETAIL.modalSplit).map(([label, ...values]) => ({ label: vooYearName(label), values })),
+      note: 'City Streets survey, with Transport for London data.'
+    }))
+  }
+
+  // Every indicator: its progress so far, or the assessments so far.
+  outcomeRow.indicators.forEach(ind => {
+    const indicator = ind.indicator
+    if (indicator.quantitative) {
+      const bars = []
+      const base = vooParse(indicator.baselineValue)
+      if (!Number.isNaN(base)) bars.push({ label: 'Baseline ' + indicator.baselineYear, value: base })
+      reports.forEach(candidate => {
+        const value = outcomeValue(candidate, indicator.id)
+        if (!Number.isNaN(value)) bars.push({ label: vooYearName(candidate.id), value })
+      })
+      const target = vooParse(indicator.targetValue)
+      if (bars.length > 1) {
+        blocks.push(vooBarChart({
+          id: indicator.id + '-progress',
+          title: ind.ref + ': ' + indicator.name,
+          unit: indicator.unit,
+          bars,
+          reference: Number.isNaN(target) ? null : { value: target, label: 'Target ' + indicator.targetYear + ': ' + vooWithUnit(target, indicator.unit) }
+        }))
+      }
+    } else {
+      const history = reports.map(candidate => Object.assign({ year: vooYearName(candidate.id) }, candidate.sections.outcomes.values[indicator.id] || {}))
+        .filter(entry => entry.rating || entry.commentary)
+      if (history.length) {
+        blocks.push({
+          kind: 'history',
+          title: ind.ref + ': ' + indicator.name,
+          entries: history.map(entry => Object.assign({ colour: VOO_RATING_COLOURS[entry.rating] || 'grey' }, entry))
+        })
+      }
+    }
+  })
+  return blocks
+}
+
 function renderReport (req, res, view, report, year, locals) {
   const state = getVision(req)
+  const outcomeRows = vooOutcomeRows(state, report, year)
   renderVoo(req, res, 'monitoring/' + view, 'monitoring', Object.assign({
     report,
     year,
     sections: VD.REPORT_SECTIONS.map(section => Object.assign({ status: vooSectionStatus(section, report.sections[section.id]), href: VOO + '/monitoring/' + report.id + '/' + section.id }, section)),
-    outcomeRows: vooOutcomeRows(state, report, year),
+    outcomeRows,
+    details: view === 'document' ? outcomeRows.map(row => vooOutcomeDetail(state, report, row)) : [],
     metricRows: vooMetricRows(report, { state: getVision(req) }),
     metricsSourceUrl: VD.METRICS_SOURCE_URL,
     submitted: report.status === 'submitted',
@@ -11549,18 +11792,15 @@ router.get(VOO + '/monitoring', (req, res) => {
 // --- Submit monitoring data: the data return, after the timetable tool ---
 //
 // One table per monitoring year, like Create timetable's milestones table: the standardised
-// metrics (VD.METRICS, Table 3 of the plan-making reforms consultation), the plan's measurable
-// outcomes and their indicators, and the authority's own extra metrics, each row with Add or
-// Change to its own page. It edits the same figures as that year's annual monitoring report
-// (report.sections.outcomes / .metrics), so the two never disagree; extra metrics are kept on the
-// report as `extras`. Export works as Create timetable's does: a zip of a data CSV and a metadata
+// metrics (VD.METRICS, Table 3 of the plan-making reforms consultation) and the plan's
+// measurable outcomes and their indicators, each row with Add or Change to its own page. It edits
+// the same figures as that year's annual monitoring report (report.sections.outcomes / .metrics),
+// so the two never disagree. Export works as Create timetable's does: a zip of a data CSV and a metadata
 // CSV, and a link that opens Check and Provide. The format is illustrative.
 //
 //   /monitoring/submit-data                       the latest year
 //   /monitoring/submit-data/:vooDataYear          the table
 //   /monitoring/submit-data/:vooDataYear/rows/:vooRow   one row: metric-<code>, indicator-<id>
-//   /monitoring/submit-data/:vooDataYear/add      add your own metric
-//   /monitoring/submit-data/:vooDataYear/extra/:vooExtra(/remove)
 //   /monitoring/submit-data/:vooDataYear/export.zip
 
 const VOO_DATA = VOO + '/monitoring/submit-data'
@@ -11581,7 +11821,7 @@ function vooDataReference (year, code) {
 }
 
 // Every row of the table, in order: standardised metrics by category, then each outcome's
-// indicators, then the authority's own metrics. `entry` is the stored figure or assessment.
+// indicators. `entry` is the stored figure or assessment.
 function vooDataRows (state, report, year) {
   const rows = []
   vooMetricRows(report, { state, all: true }).forEach(metric => {
@@ -11621,21 +11861,6 @@ function vooDataRows (state, report, year) {
       })
     })
   })
-  ;(report.extras || []).forEach((extra, index) => {
-    rows.push({
-      group: 'extras',
-      key: 'extra-' + extra.id,
-      code: 'L' + (index + 1),
-      name: extra.name,
-      unit: extra.unit,
-      quantitative: true,
-      applies: true,
-      entry: extra,
-      extra,
-      related: [],
-      reference: vooDataReference(year, 'L' + (index + 1))
-    })
-  })
   rows.forEach(row => {
     row.done = row.quantitative ? String(row.entry.value || '') !== '' : !!row.entry.rating
   })
@@ -11661,7 +11886,6 @@ router.get(VOO_DATA + '/:vooDataYear', (req, res) => {
     years: VD.REPORTING_YEARS.map(candidate => ({ text: candidate.name, href: VOO_DATA + '/' + candidate.id, active: candidate.id === year.id })),
     metricRows: rows.filter(row => row.group === 'metrics'),
     outcomeRows: rows.filter(row => row.group === 'outcomes'),
-    extraRows: rows.filter(row => row.group === 'extras'),
     entered: counted.filter(row => row.done).length,
     total: counted.length,
     metricsSourceUrl: VD.METRICS_SOURCE_URL,
@@ -11677,7 +11901,7 @@ function vooDataRowFor (req, res) {
     res.redirect(found.base)
     return null
   }
-  const row = vooDataRows(found.state, found.report, found.year).find(candidate => candidate.key === req.params.vooRow && candidate.applies && !candidate.extra)
+  const row = vooDataRows(found.state, found.report, found.year).find(candidate => candidate.key === req.params.vooRow && candidate.applies)
   if (!row) {
     res.redirect(found.base)
     return null
@@ -11726,91 +11950,13 @@ router.post(VOO_DATA + '/:vooDataYear/rows/:vooRow', (req, res) => {
   res.redirect(base + '#' + row.key)
 })
 
-// Your own metrics: anything locally significant beyond the standardised metrics and the
-// outcomes (paragraph 168 of the consultation). Always a figure.
-function vooReadExtra (body) {
-  const fields = { name: String(body._name || '').trim(), unit: String(body._unit || '').trim(), value: String(body._value || '').replace(/,/g, '').trim(), notes: String(body._notes || '').trim() }
-  const errors = {}
-  if (!fields.name) errors.name = 'Enter the name of the metric'
-  if (fields.value && Number.isNaN(vooParse(fields.value))) errors.value = 'Enter a number, like 1200 or 93.6'
-  return { fields, errors }
-}
-
-function vooExtraFor (req, res) {
-  const found = vooDataFor(req, res)
-  if (!found) return null
-  if (!found.report || found.locked) {
-    res.redirect(found.base)
-    return null
-  }
-  found.report.extras = found.report.extras || []
-  const extra = req.params.vooExtra ? found.report.extras.find(candidate => candidate.id === req.params.vooExtra) : null
-  if (req.params.vooExtra && !extra) {
-    res.redirect(found.base)
-    return null
-  }
-  return Object.assign({ extra }, found)
-}
-
-router.get(VOO_DATA + '/:vooDataYear/add', (req, res) => {
-  const found = vooExtraFor(req, res)
-  if (!found) return
-  renderVoo(req, res, 'monitoring/data-extra', 'submit-data', { year: found.year, base: found.base, extra: vooTake(req, 'vooDataTyped') || {}, isNew: true })
-})
-
-router.post(VOO_DATA + '/:vooDataYear/add', (req, res) => {
-  const found = vooExtraFor(req, res)
-  if (!found) return
-  const { fields, errors } = vooReadExtra(req.body)
-  if (Object.keys(errors).length) {
-    req.session.data.vooErrors = errors
-    req.session.data.vooDataTyped = fields
-    return res.redirect(found.base + '/add')
-  }
-  const extra = Object.assign({ id: 'x' + (found.state.nextId++), entryDate: found.state.today }, fields)
-  found.report.extras.push(extra)
-  vooLog(found.state, 'Added the metric “' + extra.name + '” to the ' + found.year.name + ' monitoring data', 'report:' + found.year.id)
-  vooFlash(req, 'Added ' + extra.name)
-  res.redirect(found.base + '#extra-' + extra.id)
-})
-
-router.get(VOO_DATA + '/:vooDataYear/extra/:vooExtra', (req, res) => {
-  const found = vooExtraFor(req, res)
-  if (!found) return
-  renderVoo(req, res, 'monitoring/data-extra', 'submit-data', { year: found.year, base: found.base, extra: vooTake(req, 'vooDataTyped') || found.extra, isNew: false, extraId: found.extra.id })
-})
-
-router.post(VOO_DATA + '/:vooDataYear/extra/:vooExtra', (req, res) => {
-  const found = vooExtraFor(req, res)
-  if (!found) return
-  const { fields, errors } = vooReadExtra(req.body)
-  if (Object.keys(errors).length) {
-    req.session.data.vooErrors = errors
-    req.session.data.vooDataTyped = fields
-    return res.redirect(found.base + '/extra/' + found.extra.id)
-  }
-  Object.assign(found.extra, fields, { entryDate: found.state.today })
-  vooLog(found.state, 'Changed the metric “' + found.extra.name + '” in the ' + found.year.name + ' monitoring data', 'report:' + found.year.id)
-  vooFlash(req, 'Saved ' + found.extra.name)
-  res.redirect(found.base + '#extra-' + found.extra.id)
-})
-
-router.post(VOO_DATA + '/:vooDataYear/extra/:vooExtra/remove', (req, res) => {
-  const found = vooExtraFor(req, res)
-  if (!found) return
-  found.report.extras = found.report.extras.filter(candidate => candidate !== found.extra)
-  vooLog(found.state, 'Removed the metric “' + found.extra.name + '” from the ' + found.year.name + ' monitoring data', 'report:' + found.year.id)
-  vooFlash(req, 'Removed ' + found.extra.name)
-  res.redirect(found.base)
-})
-
 router.get(VOO_DATA + '/:vooDataYear/export.zip', (req, res) => {
   const found = vooDataFor(req, res)
   if (!found) return
   const { state, report, year } = found
   if (!report) return res.redirect(found.base)
   const rows = vooDataRows(state, report, year).filter(row => row.applies)
-  const type = { metrics: 'standardised-metric', outcomes: 'measurable-outcome', extras: 'local-metric' }
+  const type = { metrics: 'standardised-metric', outcomes: 'measurable-outcome' }
   const dataCsv = pmCsv(
     ['reference', 'organisation', 'plan', 'period-start-date', 'period-end-date', 'metric-type', 'metric-code',
       'metric', 'kind', 'unit', 'value', 'assessment', 'narrative', 'related', 'notes', 'entry-date'],
@@ -11829,6 +11975,52 @@ router.get(VOO_DATA + '/:vooDataYear/export.zip', (req, res) => {
     { name: 'monitoring-data.csv', content: dataCsv },
     { name: 'monitoring-metadata.csv', content: metadataCsv }
   ]))
+})
+
+// --- Spatial monitoring ---
+//
+// Example spatial data for 2029/30 (app/data/vision-maps.js, all illustrative) on the shared GIS
+// map: each example layer names its own data address (data-dlp-gis-url), and the City's real
+// Identified Residential Areas come through the usual catalogue route. Tables under the map
+// give the same data.
+
+const VM = require('./data/vision-maps.js')
+
+router.get(VOO + '/monitoring/maps', (req, res) => {
+  const residential = GIS.getCatalogueLayer(VM.REAL_RESIDENTIAL_LAYER)
+  const homes = VM.HOUSING.reduce((total, row) => total + row[1], 0)
+  const onAllocations = VM.HOUSING.filter(row => row[4]).reduce((total, row) => total + row[1], 0)
+  const floorspace = VM.EMPLOYMENT.reduce((total, row) => total + row[1], 0)
+  const floorspaceOnAllocations = VM.EMPLOYMENT.filter(row => row[4]).reduce((total, row) => total + row[1], 0)
+  renderVoo(req, res, 'monitoring/maps', 'maps', {
+    layers: VM.LAYERS.map(layer => ({ id: 'voo-' + layer.id, name: layer.name, description: layer.description, url: VOO + '/monitoring/maps/layers/' + layer.id, illustrative: true }))
+      .concat(residential ? [{ id: residential.id, name: residential.name + ' (City Plan 2040)', description: 'The City’s real layer, from its COMPASS map.', url: null, real: true, dataUrl: residential.url }] : []),
+    // "Map data" shows one layer's table at a time, chosen in a GET form (_layer, not stored).
+    tableLayer: ['allocations', 'housing', 'employment', 'density', 'prior-approvals', 'flood', 'residential'].includes(req.query._layer) ? req.query._layer : 'housing',
+    allocations: VM.ALLOCATIONS.map(site => ({ ref: site.ref, name: site.name, use: site.use, capacity: site.capacity })),
+    selected: ['voo-allocations', 'voo-housing', 'voo-employment'],
+    densityBands: VM.DENSITY_BANDS,
+    housing: VM.HOUSING.map(([site, units, , , allocation, dph, flood]) => ({ site, units, allocation: VM.allocationName(allocation), allocated: !!allocation, dph, band: VM.densityBand(dph).name, flood })),
+    employment: VM.EMPLOYMENT.map(([site, area, , , allocation, use, flood]) => ({ site, area, allocation: VM.allocationName(allocation), use, flood })),
+    priorApprovals: VM.PRIOR_APPROVALS.map(([address, units, , , status, decided]) => ({ address, units, status, decided })),
+    densityAreas: VM.DENSITY_AREAS.map(([area, dph]) => ({ area, dph, band: VM.densityBand(dph).name })),
+    floodAreas: VM.FLOOD_AREAS.map(([name, type]) => ({ name, type })),
+    totals: {
+      homes,
+      onAllocations,
+      onAllocationsShare: Math.round(onAllocations / homes * 100),
+      floorspace,
+      floorspaceOnAllocations,
+      floorspaceShare: Math.round(floorspaceOnAllocations / floorspace * 100),
+      inFlood: VM.HOUSING.filter(row => row[6]).length + VM.EMPLOYMENT.filter(row => row[6]).length
+    }
+  })
+})
+
+router.get(VOO + '/monitoring/maps/layers/:vooMapLayer', (req, res) => {
+  const data = VM.getLayerGeoJSON(req.params.vooMapLayer)
+  if (!data) return res.sendStatus(404)
+  res.json(data)
 })
 
 router.post(VOO + '/monitoring/new', (req, res) => {

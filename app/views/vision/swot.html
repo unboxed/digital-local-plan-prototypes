@@ -78,8 +78,10 @@
     <h2 class="govuk-heading-m" id="about-heading">About this analysis</h2>
     <form method="post" action="{{ VOO }}/swot" novalidate>
       <div class="govuk-form-group">
-        <label class="govuk-label govuk-label--s" for="swot-intro">Note (optional)</label>
-        <div class="govuk-hint" id="swot-intro-hint">When and how it was done, and what it drew on. This shows above the SWOT wherever it’s a source.</div>
+        {# No visible heading of its own, by request: "About this analysis" heads it. The label
+           stays for screen readers. #}
+        <label class="govuk-label govuk-visually-hidden" for="swot-intro">About this analysis (optional)</label>
+        <div class="govuk-hint" id="swot-intro-hint">Enter details of how the analysis was compiled, who was involved and when it was completed.</div>
         <textarea class="govuk-textarea" id="swot-intro" name="_intro" rows="3" aria-describedby="swot-intro-hint">{{ state.swot.intro }}</textarea>
       </div>
       <button type="submit" name="_action" value="intro" class="govuk-button govuk-button--secondary" data-module="govuk-button">Save note</button>

@@ -312,3 +312,214 @@
 .dlp-voo-data__na .govuk-table__cell {
   color: $dlp-muted-text;
 }
+
+// "View detail" charts in the annual monitoring report.
+.dlp-voo-detail {
+  margin-top: govuk-spacing(3);
+}
+
+.dlp-voo-chart {
+  max-width: 44em;
+  margin: 0 0 govuk-spacing(6);
+}
+
+.dlp-voo-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: govuk-spacing(1);
+  overflow: visible;
+}
+
+.dlp-voo-chart__grid {
+  stroke: govuk-colour("black", $variant: "tint-95");
+  stroke-width: 1;
+}
+
+.dlp-voo-chart__axis {
+  stroke: govuk-colour("black", $variant: "tint-50");
+  stroke-width: 1;
+}
+
+.dlp-voo-chart__tick {
+  font-family: inherit;
+  font-size: 12px;
+  fill: $dlp-muted-text;
+}
+
+.dlp-voo-chart__mark {
+  fill: govuk-colour("blue");
+}
+
+.dlp-voo-chart__hit {
+  fill: transparent;
+}
+
+.dlp-voo-chart__bar:hover .dlp-voo-chart__mark {
+  fill: govuk-colour("dark-blue");
+}
+
+.dlp-voo-chart__value,
+.dlp-voo-chart__reference-label {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  fill: govuk-colour("black");
+}
+
+.dlp-voo-chart__reference {
+  stroke: govuk-colour("black");
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.dlp-voo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: govuk-spacing(1) govuk-spacing(4);
+  margin: 0 0 govuk-spacing(2);
+  padding: 0;
+  list-style: none;
+  @include govuk-font($size: 16);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: govuk-spacing(1);
+  }
+}
+
+.dlp-voo-legend--stacked {
+  display: block;
+  margin-top: govuk-spacing(1);
+
+  li {
+    margin-bottom: 2px;
+  }
+}
+
+.dlp-voo-legend__swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.dlp-voo-stack__row {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: govuk-spacing(2);
+  align-items: center;
+  margin-bottom: govuk-spacing(1);
+  @include govuk-font($size: 16);
+}
+
+.dlp-voo-stack__bar {
+  display: flex;
+  height: 22px;
+}
+
+.dlp-voo-stack__segment {
+  display: block;
+  height: 100%;
+  border-right: 2px solid govuk-colour("white");
+
+  &:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+
+  &:last-child {
+    border-right: 0;
+    border-radius: 0 4px 4px 0;
+  }
+}
+
+.dlp-voo-history-entry {
+  margin-bottom: govuk-spacing(3);
+  padding-left: govuk-spacing(3);
+  border-left: 4px solid $dlp-border-grey;
+}
+
+.dlp-voo-chart__key {
+  display: flex;
+  align-items: center;
+  gap: govuk-spacing(2);
+  font-weight: 700;
+}
+
+.dlp-voo-chart__key-line {
+  display: inline-block;
+  width: 28px;
+  border-top: 2px dashed govuk-colour("black");
+}
+
+// Spatial monitoring: the layer list in a box as tall as the map, scrolling, after the public
+// view's layer map (.dlp-pub-layers).
+.dlp-gis-map.dlp-voo-map {
+  gap: 0;
+  border: 1px solid $dlp-border-grey;
+
+  @include govuk-media-query($from: desktop) {
+    grid-template-columns: 22rem 1fr;
+    height: 40rem;
+  }
+
+  .dlp-gis-map__layers {
+    padding: govuk-spacing(4);
+    border-bottom: 1px solid $dlp-border-grey;
+    background: $dlp-panel-background;
+
+    @include govuk-media-query($from: desktop) {
+      overflow-y: auto;
+      border-right: 1px solid $dlp-border-grey;
+      border-bottom: 0;
+    }
+  }
+
+  // A legend sits on the fieldset's border unless it's floated; floated, it takes the padding
+  // like any other content.
+  .dlp-gis-map__layers > .govuk-fieldset__legend {
+    float: left;
+    width: 100%;
+    margin-bottom: govuk-spacing(2);
+  }
+
+  .dlp-gis-map__list {
+    clear: both;
+  }
+
+  .dlp-gis-map__frame {
+    position: relative;
+    min-height: 30rem;
+
+    @include govuk-media-query($from: desktop) {
+      height: 100%;
+    }
+  }
+
+  .dlp-gis-map__canvas {
+    height: 30rem;
+    border: 0;
+
+    @include govuk-media-query($from: desktop) {
+      height: 100%;
+    }
+  }
+}
+
+.dlp-voo-layer-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: govuk-spacing(3);
+}
+
+.govuk-frontend-supported .dlp-voo-layer-picker .govuk-button {
+  display: none;
+}
+
+// The timetable tool's export block, without its side padding, so it lines up with the tables.
+.dlp-tt-export.dlp-voo-export {
+  padding-right: 0;
+  padding-left: 0;
+}

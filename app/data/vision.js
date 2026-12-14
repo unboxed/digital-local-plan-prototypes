@@ -495,6 +495,36 @@ function submittedReport (outcomes) {
   return report
 }
 
+// --- Detail behind the monitoring report's outcomes (invented) ------------------------------
+//
+// "View detail" under each outcome in the annual monitoring report shows charts and tables after
+// Southampton's Authority Monitoring Report 2024/25: completions each year, large and small sites,
+// density, affordable homes by tenure, floorspace by type, and how people travel. The history
+// before the monitoring years is invented but agrees with the baseline and the reported figures:
+// homes completed 2015/16 to 2024/25 add up to the baseline's 1,050, and those since 2025/26 to
+// the 412 reported for 2028/29. Monitoring years are keyed by report id.
+const DETAIL = {
+  homesByYear: [
+    ['2015/16', 62], ['2016/17', 148], ['2017/18', 96], ['2018/19', 171], ['2019/20', 88],
+    ['2020/21', 57], ['2021/22', 113], ['2022/23', 140], ['2023/24', 94], ['2024/25', 81],
+    ['2025/26', 61], ['2026/27', 85], ['2027/28', 78]
+  ],
+  // [year, large sites (10 or more homes), small sites]
+  homesBySiteSize: [['2025/26', 48, 13], ['2026/27', 70, 15], ['2027/28', 61, 17], ['2028-29', 160, 28], ['2029-30', 101, 25]],
+  densityBands: ['Under 30 dph', '30 to 50 dph', '51 to 100 dph', '101 to 250 dph', 'Over 250 dph'],
+  // Share of homes completed on schemes of 5 or more homes, by density band (%).
+  density: { '2028-29': [0, 0, 12, 51, 37], '2029-30': [0, 0, 8, 46, 46] },
+  affordableTenures: ['Social rent', 'London Affordable Rent', 'Intermediate'],
+  affordable: [['2025/26', 4, 3, 5], ['2026/27', 10, 0, 8], ['2027/28', 6, 6, 4], ['2028-29', 22, 8, 11], ['2029-30', 16, 6, 8]],
+  // Floorspace completed by type (sq m), with the plan's annualised target where it has one.
+  floorspaceTypes: [['Offices', 80000], ['Retail', 2000], ['Culture and leisure', 3000], ['Hotels', null]],
+  floorspace: { '2028-29': [53000, 1400, 6200, 0], '2029-30': [86000, 2100, 4800, 6300] },
+  modes: ['Rail and Underground', 'Bus', 'Walking and cycling', 'Car, taxi and other'],
+  // How people travel into the City in the morning peak (%).
+  modalSplit: [['2015', 78, 9, 6, 7], ['2019', 77, 8, 8, 7], ['2022', 74, 7, 12, 7], ['2024', 75, 6, 12, 7], ['2028-29', 74, 6, 13.6, 6.4], ['2029-30', 74, 6, 14, 6]],
+  officeByYear: [['2025/26', 58000], ['2026/27', 63000], ['2027/28', 71000]]
+}
+
 // --- Starting states -----------------------------------------------------------------------
 
 function log (state, at, by, action, item) {
@@ -656,6 +686,7 @@ module.exports = {
   PLAN_HAS_MINERALS_WASTE,
   getMetric,
   REPORTING_YEARS,
+  DETAIL,
   newReport,
   snapshot,
   startingState

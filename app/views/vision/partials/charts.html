@@ -1,0 +1,104 @@
+{#
+  Charts and tables for "View detail" in the annual monitoring report, from blocks built by
+  vooOutcomeDetail in routes.js:
+  - bars: a single-series bar chart as inline SVG (geometry from vooBarChart). Each bar has a
+    <title> for its hover tooltip and a hit area wider than the bar; the reference line is dashed
+    and labelled; only the last bar is labelled with its value. The figures are in "Show the data".
+  - stacked: shares as 100% bars in plain HTML, with a legend, a tooltip per segment and a table.
+  - table: a plain table.
+  - history: a qualitative indicator's assessment each year.
+#}
+
+{% macro dataTable(caption, head, rows, numeric) %}
+  <table class="govuk-table govuk-!-font-size-16">
+    <caption class="govuk-table__caption govuk-table__caption--s">{{ caption }}</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        {% for cell in head %}<th scope="col" class="govuk-table__header {%- if numeric and not loop.first %} govuk-table__header--numeric{% endif %}">{{ cell }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in rows %}
+        <tr class="govuk-table__row">
+          {% for cell in row %}
+            {% if loop.first %}<th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ cell }}</th>
+            {% else %}<td class="govuk-table__cell {%- if numeric %} govuk-table__cell--numeric{% endif %}">{{ cell }}</td>{% endif %}
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% macro vooChart(block) %}
+  <figure class="dlp-voo-chart">
+    {% if block.kind == "bars" %}
+      <figcaption class="govuk-heading-s govuk-!-margin-bottom-2">{{ block.title }}</figcaption>
+      <svg class="dlp-voo-chart__svg" viewBox="0 0 {{ block.width }} {{ block.height }}" role="img" aria-label="{{ block.title }}. Bar chart; the figures are in the table below it.">
+        {% for tick in block.ticks %}
+          <line class="dlp-voo-chart__grid" x1="{{ block.left }}" x2="{{ block.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}"></line>
+          <text class="dlp-voo-chart__tick" x="{{ block.left - 8 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>
+        {% endfor %}
+        {% for bar in block.bars %}
+          <g class="dlp-voo-chart__bar">
+            <title>{{ bar.label }}: {{ bar.valueText }}</title>
+            <rect class="dlp-voo-chart__hit" x="{{ bar.hitX }}" y="0" width="{{ bar.hitW }}" height="{{ block.baseline }}"></rect>
+            {% if bar.path %}<path class="dlp-voo-chart__mark" d="{{ bar.path }}"></path>{% endif %}
+            {% if bar.last %}<text class="dlp-voo-chart__value" x="{{ bar.cx }}" y="{{ bar.labelY }}" text-anchor="middle">{{ bar.valueText }}</text>{% endif %}
+            <text class="dlp-voo-chart__tick" x="{{ bar.cx }}" y="{{ block.baseline + 18 }}" text-anchor="middle">{{ bar.axisLabel }}</text>
+          </g>
+        {% endfor %}
+        <line class="dlp-voo-chart__axis" x1="{{ block.left }}" x2="{{ block.right }}" y1="{{ block.baseline }}" y2="{{ block.baseline }}"></line>
+        {% if block.reference %}
+          <line class="dlp-voo-chart__reference" x1="{{ block.left }}" x2="{{ block.right }}" y1="{{ block.reference.y }}" y2="{{ block.reference.y }}"></line>
+        {% endif %}
+      </svg>
+      {% if block.reference %}<p class="govuk-body-s govuk-!-margin-bottom-1 dlp-voo-chart__key"><span class="dlp-voo-chart__key-line" aria-hidden="true"></span>{{ block.reference.label }}</p>{% endif %}
+      {% if block.source %}<p class="govuk-body-s dlp-miq-muted govuk-!-margin-bottom-1">{{ block.source }}</p>{% endif %}
+      <details class="govuk-details govuk-!-margin-bottom-0">
+        <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Show the data<span class="govuk-visually-hidden">: {{ block.title }}</span></span></summary>
+        <div class="govuk-details__text">
+          {{ dataTable(block.title, block.tableHead, block.tableRows, true) }}
+          {% if block.reference %}<p class="govuk-body-s">{{ block.reference.label }}</p>{% endif %}
+        </div>
+      </details>
+
+    {% elif block.kind == "stacked" %}
+      <figcaption class="govuk-heading-s govuk-!-margin-bottom-2">{{ block.title }}</figcaption>
+      <ul class="dlp-voo-legend" aria-hidden="true">
+        {% for name in block.categories %}<li><span class="dlp-voo-legend__swatch" style="background: {{ block.colours[loop.index0] }}"></span>{{ name }}</li>{% endfor %}
+      </ul>
+      <div class="dlp-voo-stack" aria-hidden="true">
+        {% for row in block.rows %}
+          <div class="dlp-voo-stack__row">
+            <span class="dlp-voo-stack__label">{{ row.label }}</span>
+            <span class="dlp-voo-stack__bar">
+              {% for segment in row.segments %}<span class="dlp-voo-stack__segment" style="width: {{ segment.value }}%; background: {{ segment.colour }}" title="{{ row.label }}, {{ segment.name }}: {{ segment.value }}%"></span>{% endfor %}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+      {% if block.note %}<p class="govuk-body-s dlp-miq-muted govuk-!-margin-bottom-1">{{ block.note }}</p>{% endif %}
+      <details class="govuk-details govuk-!-margin-bottom-0">
+        <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Show the data<span class="govuk-visually-hidden">: {{ block.title }}</span></span></summary>
+        <div class="govuk-details__text">
+          {{ dataTable(block.title, block.tableHead, block.tableRows, true) }}
+        </div>
+      </details>
+
+    {% elif block.kind == "table" %}
+      {{ dataTable(block.title, block.head, block.rows, block.numeric) }}
+
+    {% elif block.kind == "history" %}
+      <figcaption class="govuk-heading-s govuk-!-margin-bottom-2">{{ block.title }}: assessments so far</figcaption>
+      <ul class="govuk-list">
+        {% for entry in block.entries %}
+          <li class="dlp-voo-history-entry">
+            <strong>{{ entry.year }}</strong> <strong class="govuk-tag govuk-tag--{{ entry.colour }}">{{ entry.rating or "Not rated" }}</strong>
+            <p class="govuk-body-s govuk-!-margin-top-1 govuk-!-margin-bottom-0">{{ entry.commentary }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </figure>
+{% endmacro %}

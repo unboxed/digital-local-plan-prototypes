@@ -1,7 +1,7 @@
 {#
   Submit monitoring data: one table per monitoring year, after Create timetable's milestones
-  table. Standardised metrics (Table 3 of the plan-making reforms consultation), then the plan's
-  measurable outcomes and their indicators, then the authority's own metrics; each row has Add or
+  table. The plan's measurable outcomes and their indicators, then the standardised metrics
+  (Table 3 of the plan-making reforms consultation); each row has Add or
   Change. The figures are the same ones the year's annual monitoring report uses.
 #}
 {% extends "vision/partials/layout.html" %}
@@ -22,7 +22,7 @@
 
 {% macro actionCell(row) %}
   {% if row.applies and not locked %}
-    <a class="govuk-link" href="{{ base }}/{{ 'extra/' + row.extra.id if row.extra else 'rows/' + row.key }}">{{ "Change" if row.done else "Add" }}<span class="govuk-visually-hidden"> {{ row.code }} {{ row.name }}</span></a>
+    <a class="govuk-link" href="{{ base }}/rows/{{ row.key }}">{{ "Change" if row.done else "Add" }}<span class="govuk-visually-hidden"> {{ row.code }} {{ row.name }}</span></a>
   {% endif %}
 {% endmacro %}
 
@@ -34,7 +34,7 @@
 </div>
 <p class="govuk-body govuk-hint">
   Each year, report the standardised metrics every authority reports, and progress on your plan’s
-  measurable outcomes. You can add metrics of your own.
+  measurable outcomes.
 </p>
 
 {{ crTabs("Monitoring years", years) }}
@@ -58,6 +58,38 @@
   {% else %}
     <div class="dlp-tt-duration govuk-body-s govuk-!-font-weight-bold">You have entered {{ entered }} of {{ total }} values</div>
   {% endif %}
+
+  <h2 class="govuk-heading-m govuk-!-margin-top-6">Measurable outcomes</h2>
+  <p class="govuk-body govuk-hint">Your plan’s {{ state.outcomes | length }} measurable outcomes and the indicators for each. Some are related to a standardised metric.</p>
+  <table class="govuk-table dlp-voo-data">
+    <caption class="govuk-table__caption govuk-visually-hidden">Measurable outcomes, {{ year.name }}</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Indicator</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Value</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header">Detail</th>
+        <th scope="col" class="govuk-table__header dlp-tt-table__header dlp-tt-table__action">Action</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in outcomeRows %}
+        {% if row.first %}
+          <tr class="govuk-table__row dlp-voo-data__group">
+            <th scope="colgroup" colspan="4" class="govuk-table__header">{{ row.outcome.label }}: {{ row.outcome.outcome.title }}</th>
+          </tr>
+        {% endif %}
+        <tr class="govuk-table__row" id="{{ row.key }}">
+          <td class="govuk-table__cell"><span class="govuk-!-font-weight-bold">{{ row.code }}</span> {{ row.name }}{% if not row.quantitative %} <span class="govuk-hint">(qualitative)</span>{% endif %}</td>
+          <td class="govuk-table__cell">{{ valueCell(row) }}</td>
+          <td class="govuk-table__cell govuk-hint govuk-body-s">
+            {% if row.quantitative %}Target {{ row.indicator.targetShow or "not set" }}{% else %}{{ row.indicator.targetShow | truncate(80) }}{% endif %}
+            {% if row.related | length %}<span class="govuk-!-display-block">Related to {{ row.related[0] }}</span>{% endif %}
+          </td>
+          <td class="govuk-table__cell">{{ actionCell(row) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 
   <h2 class="govuk-heading-m govuk-!-margin-top-6">Standardised metrics</h2>
   <p class="govuk-body govuk-hint">
@@ -96,68 +128,7 @@
     </tbody>
   </table>
 
-  <h2 class="govuk-heading-m govuk-!-margin-top-6">Measurable outcomes</h2>
-  <p class="govuk-body govuk-hint">Your plan’s {{ state.outcomes | length }} measurable outcomes and the indicators for each. Some are related to a standardised metric.</p>
-  <table class="govuk-table dlp-voo-data">
-    <caption class="govuk-table__caption govuk-visually-hidden">Measurable outcomes, {{ year.name }}</caption>
-    <thead class="govuk-table__head">
-      <tr class="govuk-table__row">
-        <th scope="col" class="govuk-table__header dlp-tt-table__header">Indicator</th>
-        <th scope="col" class="govuk-table__header dlp-tt-table__header">Value</th>
-        <th scope="col" class="govuk-table__header dlp-tt-table__header">Detail</th>
-        <th scope="col" class="govuk-table__header dlp-tt-table__header dlp-tt-table__action">Action</th>
-      </tr>
-    </thead>
-    <tbody class="govuk-table__body">
-      {% for row in outcomeRows %}
-        {% if row.first %}
-          <tr class="govuk-table__row dlp-voo-data__group">
-            <th scope="colgroup" colspan="4" class="govuk-table__header">{{ row.outcome.label }}: {{ row.outcome.outcome.title }}</th>
-          </tr>
-        {% endif %}
-        <tr class="govuk-table__row" id="{{ row.key }}">
-          <td class="govuk-table__cell"><span class="govuk-!-font-weight-bold">{{ row.code }}</span> {{ row.name }}{% if not row.quantitative %} <span class="govuk-hint">(qualitative)</span>{% endif %}</td>
-          <td class="govuk-table__cell">{{ valueCell(row) }}</td>
-          <td class="govuk-table__cell govuk-hint govuk-body-s">
-            {% if row.quantitative %}Target {{ row.indicator.targetShow or "not set" }}{% else %}{{ row.indicator.targetShow | truncate(80) }}{% endif %}
-            {% if row.related | length %}<span class="govuk-!-display-block">Related to {{ row.related[0] }}</span>{% endif %}
-          </td>
-          <td class="govuk-table__cell">{{ actionCell(row) }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <h2 class="govuk-heading-m govuk-!-margin-top-6">Your own metrics</h2>
-  <p class="govuk-body govuk-hint">Anything else that matters locally. These are sent with the rest of the data.</p>
-  {% if extraRows | length %}
-    <table class="govuk-table dlp-voo-data">
-      <caption class="govuk-table__caption govuk-visually-hidden">Your own metrics, {{ year.name }}</caption>
-      <thead class="govuk-table__head">
-        <tr class="govuk-table__row">
-          <th scope="col" class="govuk-table__header dlp-tt-table__header">Metric</th>
-          <th scope="col" class="govuk-table__header dlp-tt-table__header">Value</th>
-          <th scope="col" class="govuk-table__header dlp-tt-table__header">Detail</th>
-          <th scope="col" class="govuk-table__header dlp-tt-table__header dlp-tt-table__action">Action</th>
-        </tr>
-      </thead>
-      <tbody class="govuk-table__body">
-        {% for row in extraRows %}
-          <tr class="govuk-table__row dlp-tt-extra" id="extra-{{ row.extra.id }}">
-            <td class="govuk-table__cell"><span class="govuk-!-font-weight-bold">{{ row.code }}</span> {{ row.name }}</td>
-            <td class="govuk-table__cell">{{ valueCell(row) }}</td>
-            <td class="govuk-table__cell govuk-hint govuk-body-s">{{ row.extra.notes | truncate(80) }}</td>
-            <td class="govuk-table__cell">{{ actionCell(row) }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% endif %}
-  {% if not locked %}
-    {{ govukButton({ text: "Add a metric", href: base + "/add", classes: "govuk-button--secondary" }) }}
-  {% endif %}
-
-  <div class="govuk-!-margin-bottom-6 dlp-tt-export">
+  <div class="govuk-!-margin-top-6 govuk-!-margin-bottom-6 dlp-tt-export dlp-voo-export">
     <h2 class="govuk-heading-m govuk-!-margin-bottom-2">Export data</h2>
     {# As in Create timetable: the link opens Check and Provide in a new tab while this tab
        downloads the export (data-dlp-export-download). Without JavaScript, the download link below
