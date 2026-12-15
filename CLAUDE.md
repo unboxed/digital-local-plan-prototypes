@@ -1770,23 +1770,33 @@ templates are `partials/gis/macro.njk`.
   a layer's details; there is no map.
 - **The layers offered are real City of London layers**, from the COMPASS map
   (https://www.mapping.cityoflondon.gov.uk/geocortex/mapping/?viewer=compass): its "City Plan
-  2040 - Draft Policies", "Local Plan Supplementary Guidance", "Historic Environment" and
-  "Boundaries" folders, 36 layers in `COMPASS_LAYERS`. Names, folders, geometry types and each
-  layer's ArcGIS REST address (`url`, linked from the drafting evidence viewer) are as published;
-  feature counts were read on 15 October 2026 and are not refreshed. **A layer's id and `url` end in
-  its index on the ArcGIS server, and that index must be checked against the server's own layer
-  list** (`<service>/MapServer/layers?f=json`), not inferred from the viewer's order: the Draft
-  Policy service has layers the viewer doesn't show (the Reg 19 and 2025 City Cluster contours,
-  Broadgate). The service was once published with its names one or two places off their data, and
-  the catalogue was remapped to follow the data; when the City republished it correctly (19
-  October 2026) the indices shifted again, and the catalogue now matches the server's names. The
-  server calls the protected silhouettes layer "LVMF Protected Silhouettes"; the catalogue keeps
-  the viewer's longer name. Changing a
-  layer's id means updating `MAP_LAYERS_BY_AREA`, `PREFILLED_PLAN_LAYERS` and the starting
-  points' `existing-plan-layers` seed, and bumping `GIS_LAYERS_SCHEMA_VERSION` and
-  `POLICY_STARTING_POINTS_SCHEMA_VERSION`. Two layers are both called
-  "Smoke Control Orders", so lists show a layer's folder (`gisLayerGroup`) under its name. The
-  commissioned evidence default, a consultant's study data, is still invented.
+  2040", "Local Plan Supplementary Guidance", "Historic Environment" and "Boundaries" folders, 46
+  layers in `COMPASS_LAYERS`. Names (typos included, such as "Community Infrustructure Levy"),
+  folders, geometry types and each layer's ArcGIS REST address (`url`, linked from the drafting
+  evidence viewer) are as published; feature counts were read on 15 December 2026 and are not
+  refreshed. **A layer's id and `url` end in its index on the ArcGIS server, and that index must
+  be checked against the server's own layer list** (`<service>/MapServer/layers?f=json`), not
+  inferred from the viewer's order. The City Plan 2040 layers were first the draft plan's
+  `COMPASS_Planning_Draft_Policy` service (ids `compass-draft-policy-N`); in December 2026 the City
+  stopped that service, which broke every one of them, and they are now the adopted plan's
+  `COMPASS_City_Plan_2040` service (ids `compass-city-plan-2040-N`). **Most of that service's
+  layers answer queries with no geometry**, so they carry a `dataUrl`, the same layer in the City's
+  `INSPIRE` service, which the geojson route fetches instead; `url` stays the published City Plan
+  address. Heights and Thames Policy Area have no working copy anywhere and are left out. **When
+  checking layers, count features that have a geometry**, not just the status code: a 200 with
+  `geometry: null` draws nothing and shows no error.
+  Five draft layers didn't carry over (Processional Route, Proposed Improvements to TfL Road
+  Network, Proposed Walking Improvements, Fleet Street Valley - Tall Building Areas, London Plan
+  Legal Cluster); their places in `MAP_LAYERS_BY_AREA` went to the nearest adopted layers. If
+  layers stop loading, check first whether the service is still running (the layer list returns
+  "Service … not started" when it isn't). Changing a layer's id means updating
+  `MAP_LAYERS_BY_AREA`, `PREFILLED_PLAN_LAYERS`, `LAYER_DETAILS`, `SEED_CHAPTERS`,
+  `SEED_POLICY_REFS`, the starting points' `existing-plan-layers` seed, Publish plan versions'
+  seeded layers and `vision-maps.js`'s `REAL_RESIDENTIAL_LAYER`, and bumping
+  `GIS_LAYERS_SCHEMA_VERSION`, `POLICY_STARTING_POINTS_SCHEMA_VERSION` and
+  `PLAN_VERSIONS_SCHEMA_VERSION`. Several layers share a name across folders ("Smoke Control
+  Orders", "Conservation Areas" …), so lists show a layer's folder (`gisLayerGroup`) under its
+  name. The commissioned evidence default, a consultant's study data, is still invented.
 - **The connection is simulated**: nothing is requested from the endpoint. Any https URL
   connects; `catalogueFor` returns COMPASS for an address on `www.mapping.cityoflondon.gov.uk`,
   otherwise the place's default (COMPASS for starting points, the consultant's data for
@@ -1866,7 +1876,8 @@ paragraph page ("Map layers" section).
 - **Features come from `GET /gis-layers/:layerId/geojson`**, which serves only catalogue layers
   (never a typed-in address). A COMPASS layer is fetched from the City's ArcGIS server as GeoJSON
   in WGS84, simplified by `gisSimplification` (about 2m for City layers, more for London-wide and
-  national boundaries: Local Authorities is 15MB unsimplified), and cached in memory for the life
+  national boundaries: UK Local Authorities is 15MB unsimplified), read in pages ordered by object
+  id when a layer has more than the server's 1,000-feature limit (Heights has 1,405), and cached in memory for the life
   of the process. If the server can't be reached it returns 502 and the map says "Couldn't load
   this layer". An invented layer gets `generateIllustrativeGeoJSON`: deterministic made-up shapes
   inside the City, matching its feature count, and labelled "Illustrative shapes, not real data".

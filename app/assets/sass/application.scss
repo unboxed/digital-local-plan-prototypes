@@ -290,6 +290,24 @@ $dlp-highlight-background: #fff7bf;
   }
 }
 
+// A grid row whose side column holds a sticky panel (the Examination resource viewer). GOV.UK's
+// columns are floats, as tall as their own content, so a sticky panel in one has no room to
+// move and scrolls away with the page. As flex items both columns take the row's full height,
+// and the panel sticks for as long as the main column runs. The panel is capped at the
+// viewport's height and scrolls inside, so a long resource is never cut off below the screen.
+.dlp-sticky-columns {
+  @include govuk-media-query($from: desktop) {
+    display: flex;
+    align-items: stretch;
+
+    .dlp-tag-panel {
+      box-sizing: border-box;
+      max-height: calc(100vh - #{govuk-spacing(4) * 2});
+      overflow-y: auto;
+    }
+  }
+}
+
 .dlp-tag-panel__heading {
   @include govuk-font($size: 24, $weight: bold);
   margin: 0 0 govuk-spacing(4);
