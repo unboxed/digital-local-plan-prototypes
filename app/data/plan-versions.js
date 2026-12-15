@@ -148,10 +148,10 @@ function excerpt (spatial, housing, extraSpatial) {
 function layers (versions) {
   return [
     { id: 'compass-historic-environment-2', type: 'evidence', version: versions[0], created: '30 June 2025' },
-    { id: 'compass-draft-policy-13', type: 'plan', version: versions[1], created: '14 March 2025' },
-    { id: 'compass-draft-policy-16', type: 'plan', version: versions[2], created: '14 March 2025' },
-    { id: 'compass-draft-policy-17', type: 'plan', version: versions[3], created: '1 February 2025' },
-    { id: 'compass-draft-policy-15', type: 'plan', version: '1.0.0', created: '1 February 2024' },
+    { id: 'compass-city-plan-2040-10', type: 'plan', version: versions[1], created: '14 March 2025' },
+    { id: 'compass-city-plan-2040-16', type: 'plan', version: versions[2], created: '14 March 2025' },
+    { id: 'compass-city-plan-2040-22', type: 'plan', version: versions[3], created: '1 February 2025' },
+    { id: 'compass-city-plan-2040-13', type: 'plan', version: '1.0.0', created: '1 February 2024' },
     { id: 'housing-completions', type: 'evidence', version: '1.0.0', created: '12 September 2025' },
     { id: 'housing-capacity-sites', type: 'evidence', version: versions[4], created: '3 October 2025' },
     { id: 'compass-historic-environment-6', type: 'plan', version: '1.0.0', created: '19 October 2026' }
@@ -284,10 +284,10 @@ const PLAN_DOCUMENTS = [
 // policy map (plan layers) and the SEA (evidence layers) carry layers, in a plan version's
 // {id, type, version, created} shape. `link` opens the document in the prototype that makes it.
 const POLICY_MAP_LAYERS = [
-  { id: 'compass-draft-policy-13', type: 'plan', version: '1.0.0', created: '14 March 2025' },
-  { id: 'compass-draft-policy-15', type: 'plan', version: '1.0.0', created: '1 February 2024' },
-  { id: 'compass-draft-policy-16', type: 'plan', version: '2.0.0', created: '14 March 2025' },
-  { id: 'compass-draft-policy-17', type: 'plan', version: '1.1.0', created: '1 February 2025' }
+  { id: 'compass-city-plan-2040-10', type: 'plan', version: '1.0.0', created: '14 March 2025' },
+  { id: 'compass-city-plan-2040-13', type: 'plan', version: '1.0.0', created: '1 February 2024' },
+  { id: 'compass-city-plan-2040-16', type: 'plan', version: '2.0.0', created: '14 March 2025' },
+  { id: 'compass-city-plan-2040-22', type: 'plan', version: '1.1.0', created: '1 February 2025' }
 ]
 const SEA_LAYERS = [
   { id: 'compass-historic-environment-2', type: 'evidence', version: '3.2.0', created: '30 June 2025' },

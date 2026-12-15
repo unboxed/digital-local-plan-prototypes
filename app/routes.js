@@ -1605,7 +1605,7 @@ const STARTING_POINT_STEPS = [
 // connection itself is simulated — see app/data/gis-layers.js.
 
 const GIS = require('./data/gis-layers.js')
-const GIS_LAYERS_SCHEMA_VERSION = 6
+const GIS_LAYERS_SCHEMA_VERSION = 7
 
 function getGisLayers (req) {
   if (req.session.data.gisLayersSchemaVersion !== GIS_LAYERS_SCHEMA_VERSION) {
@@ -1736,7 +1736,7 @@ const gisGeoJSONCache = new Map()
 
 // How far a simplified line may stray, in degrees, scaled to how far the layer reaches: about
 // 2m for City layers, invisible at that scale; about 40m for London-wide boundaries and 150m for
-// national ones, which are otherwise megabytes (Local Authorities is 15MB unsimplified).
+// national ones, which are otherwise megabytes (UK Local Authorities is 15MB unsimplified).
 const GIS_NATIONAL_LAYERS = ['compass-boundaryline-2', 'compass-boundaryline-5', 'compass-boundaryline-7']
 
 function gisSimplification (layer) {
@@ -1746,7 +1746,7 @@ function gisSimplification (layer) {
   return '0.00002'
 }
 
-function gisQueryUrl (layer) {
+function gisQueryUrl (layer, offset, orderBy) {
   const params = new URLSearchParams({
     where: '1=1',
     outFields: '*',
@@ -1755,7 +1755,38 @@ function gisQueryUrl (layer) {
     geometryPrecision: '6',
     maxAllowableOffset: gisSimplification(layer)
   })
-  return layer.url + '/query?' + params.toString()
+  if (offset) params.set('resultOffset', String(offset))
+  if (orderBy) params.set('orderByFields', orderBy)
+  return (layer.dataUrl || layer.url) + '/query?' + params.toString()
+}
+
+async function gisFetchJSON (url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
+  if (!response.ok) throw new Error('Map server responded ' + response.status)
+  return response.json()
+}
+
+// The server returns at most 1,000 features a query and flags `exceededTransferLimit` when there
+// are more (none of the catalogue does at present, but the City Plan's "Heights" had 1,405). Then the layer is read again in pages, ordered
+// by its object id: without an order, pages overlap and some features never come back. Capped,
+// so a server that never stops flagging can't loop forever.
+async function gisFetchAllFeatures (layer) {
+  const first = await gisFetchJSON(gisQueryUrl(layer))
+  if (!first || first.type !== 'FeatureCollection') throw new Error('Map server returned no features')
+  if (!first.exceededTransferLimit) return first
+
+  const info = await gisFetchJSON((layer.dataUrl || layer.url) + '?f=json')
+  const idField = ((info && info.fields) || []).find(field => field.type === 'esriFieldTypeOID')
+  if (!idField) throw new Error('Map server layer has no object id to page by')
+  const collection = Object.assign({}, first, { features: [] })
+  delete collection.exceededTransferLimit
+  for (let page = 0; page < 20; page++) {
+    const data = await gisFetchJSON(gisQueryUrl(layer, collection.features.length, idField.name))
+    if (!data || data.type !== 'FeatureCollection') throw new Error('Map server returned no features')
+    collection.features.push(...data.features)
+    if (!data.exceededTransferLimit || !data.features.length) break
+  }
+  return collection
 }
 
 router.get('/gis-layers/:layerId/geojson', async (req, res) => {
@@ -1765,10 +1796,7 @@ router.get('/gis-layers/:layerId/geojson', async (req, res) => {
 
   if (gisGeoJSONCache.has(layer.id)) return res.json(gisGeoJSONCache.get(layer.id))
   try {
-    const response = await fetch(gisQueryUrl(layer), { signal: AbortSignal.timeout(20000) })
-    if (!response.ok) throw new Error('Map server responded ' + response.status)
-    const data = await response.json()
-    if (!data || data.type !== 'FeatureCollection') throw new Error('Map server returned no features')
+    const data = await gisFetchAllFeatures(layer)
     gisGeoJSONCache.set(layer.id, data)
     res.json(data)
   } catch (error) {
@@ -2246,7 +2274,7 @@ const POLICY_WRITING_SESSION_SCHEMA_VERSION = 2
 // without also throwing away the topics a tester has built. 3 added existing plan layers; 4 their
 // GIS connection, which is reset with them because the layers come from it; 5 the real COMPASS
 // layers.
-const POLICY_STARTING_POINTS_SCHEMA_VERSION = 7
+const POLICY_STARTING_POINTS_SCHEMA_VERSION = 8
 
 function ensureStartingPointItemsShape (req) {
   if (req.session.data.policyStartingPointItemsSchemaVersion !== POLICY_STARTING_POINTS_SCHEMA_VERSION) {
@@ -7625,7 +7653,7 @@ router.post(PM + '/notice/publish', (req, res) => {
 // were), so viewing or comparing it later shows what went out, not the current draft.
 
 const PPV = '/plan/manage/versions'
-const PLAN_VERSIONS_SCHEMA_VERSION = 8
+const PLAN_VERSIONS_SCHEMA_VERSION = 9
 const PV = require('./data/plan-versions.js')
 
 function getPlanVersions (req) {

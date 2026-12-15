@@ -12,7 +12,7 @@
 // Features carry `_fill` (a choropleth fill) and `_radius` (a point's size), which initGisMap
 // reads and leaves out of the popup, as it does every property starting with "_".
 
-const REAL_RESIDENTIAL_LAYER = 'compass-draft-policy-12'
+const REAL_RESIDENTIAL_LAYER = 'compass-city-plan-2040-8'
 
 // A rough rectangle as a GeoJSON polygon, from south-west to north-east corners.
 function box (south, west, north, east) {

@@ -11,10 +11,16 @@
 // https URL "connects" and returns a catalogue (catalogueFor below):
 // - COMPASS_LAYERS are REAL: the City of London's COMPASS map
 //   (https://www.mapping.cityoflondon.gov.uk/geocortex/mapping/?viewer=compass), from its
-//   "City Plan 2040 - Draft Policies", "Local Plan Supplementary Guidance", "Historic
-//   Environment" and "Boundaries" folders. Names, groups, geometry types and the ArcGIS REST
-//   addresses are as published; feature counts were read from each layer on 15 October 2026 and
-//   are not kept up to date. Each layer's `url` is its live ArcGIS REST layer.
+//   "City Plan 2040", "Local Plan Supplementary Guidance", "Historic Environment" and
+//   "Boundaries" folders. Names (typos included), groups, geometry types and the ArcGIS REST
+//   addresses are as published; feature counts were read from each layer on 15 December 2026 and
+//   are not kept up to date. The City Plan 2040 layers were in a "Draft Policies" service
+//   (COMPASS_Planning_Draft_Policy) until the City stopped it; they are now the adopted plan's
+//   COMPASS_City_Plan_2040 service, and five draft layers didn't carry over. Each layer's `url`
+//   is its live ArcGIS REST layer. Most of that service's layers answer queries WITHOUT GEOMETRY
+//   (checked 15 December 2026), so those carry a `dataUrl`: the same layer in the City's INSPIRE
+//   service, which the map draws from. Heights and Thames Policy Area have no working copy
+//   anywhere, so they are left out.
 // - The 'evidence' catalogue is invented: a consultant's study data for commissioned evidence.
 
 const GIS_SERVICE_TYPES = [
@@ -31,26 +37,36 @@ const LAYER_TYPES = {
 const COMPASS_SERVICES = 'https://www.mapping.cityoflondon.gov.uk/arcgis/rest/services'
 const COMPASS_HOST = 'www.mapping.cityoflondon.gov.uk'
 
-// In the COMPASS viewer's own folder order, and its layer order within each folder. Two layers
+// In folder order, and in each map server's own layer order within a folder. Two layers
 // are both called "Smoke Control Orders", in different folders, so lists show the group too.
 const COMPASS_LAYERS = [
-    { id: 'compass-draft-policy-3', name: "Fleet Street Valley - Tall Building Contours", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 16, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/3' },
-    { id: 'compass-draft-policy-4', name: "Highways Hierarchy", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 73, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/4' },
-    { id: 'compass-draft-policy-5', name: "Processional Route", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 1, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/5' },
-    { id: 'compass-draft-policy-6', name: "Proposed Improvements to TfL Road Network", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 2, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/6' },
-    { id: 'compass-draft-policy-7', name: "Proposed Walking Improvements", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 5, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/7' },
-    { id: 'compass-draft-policy-8', name: "Riverside Walkway", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 1, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/8' },
-    { id: 'compass-draft-policy-9', name: "Tower of London World Heritage Site", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/9' },
-    { id: 'compass-draft-policy-11', name: "Fleet Street Valley - Tall Building Areas", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 3, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/11' },
-    { id: 'compass-draft-policy-12', name: "Identified Residential Areas", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 10, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/12' },
-    { id: 'compass-draft-policy-13', name: "Key Areas of Change", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 7, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/13' },
-    { id: 'compass-draft-policy-14', name: "London Plan Legal Cluster", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/14' },
-    { id: 'compass-draft-policy-15', name: "London View Management Framework - Protected Silhouettes", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 3, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/15' },
-    { id: 'compass-draft-policy-16', name: "Principal Shopping Centres", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 4, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/16' },
-    { id: 'compass-draft-policy-17', name: "Tall Buildings Policy Area", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 3, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/17' },
-    { id: 'compass-draft-policy-18', name: "Immediate Setting of Bevis Marks Synagogue", group: "City Plan 2040 - Draft Policies", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/18' },
-    { id: 'compass-draft-policy-2', name: "Cycleways", group: "City Plan 2040 - Draft Policies", geometry: 'Line', features: 155, url: COMPASS_SERVICES + '/COMPASS_Planning_Draft_Policy/MapServer/2' },
-    { id: 'compass-local-plan-supp-guidance-0', name: "Open Space Audit", group: "Local Plan Supplementary Guidance", geometry: 'Polygon', features: 575, url: COMPASS_SERVICES + '/COMPASS_Planning_Local_Plan_Supp_Guidance/MapServer/0' },
+    { id: 'compass-city-plan-2040-0', name: "Aerodrome Lines", group: "City Plan 2040", geometry: 'Line', features: 2, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/0' },
+    { id: 'compass-city-plan-2040-1', name: "Assets of Community Value", group: "City Plan 2040", geometry: 'Polygon', features: 2, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/1', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/138' },
+    { id: 'compass-city-plan-2040-2', name: "Barbican and Golden Lane Neighbourhood Area", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/2', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/139' },
+    { id: 'compass-city-plan-2040-3', name: "City Flood Risk Area", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/3', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/144' },
+    { id: 'compass-city-plan-2040-4', name: "Community Infrustructure Levy", group: "City Plan 2040", geometry: 'Polygon', features: 2, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/4', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/142' },
+    { id: 'compass-city-plan-2040-5', name: "Conservation Areas", group: "City Plan 2040", geometry: 'Polygon', features: 28, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/5', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/105' },
+    { id: 'compass-city-plan-2040-6', name: "Cycleways", group: "City Plan 2040", geometry: 'Line', features: 155, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/6' },
+    { id: 'compass-city-plan-2040-7', name: "Highways Hierarchy", group: "City Plan 2040", geometry: 'Line', features: 73, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/7', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/147' },
+    { id: 'compass-city-plan-2040-8', name: "Identified Residential Areas", group: "City Plan 2040", geometry: 'Polygon', features: 10, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/8', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/148' },
+    { id: 'compass-city-plan-2040-9', name: "Immediate Setting of Bevis Marks Synagogue", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/9', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/140' },
+    { id: 'compass-city-plan-2040-10', name: "Key Areas of Change", group: "City Plan 2040", geometry: 'Polygon', features: 7, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/10', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/149' },
+    { id: 'compass-city-plan-2040-12', name: "LVMF Protected Vistas", group: "City Plan 2040", geometry: 'Polygon', features: 43, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/12', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/150' },
+    { id: 'compass-city-plan-2040-13', name: "LVMF Protected Silhouettes", group: "City Plan 2040", geometry: 'Polygon', features: 3, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/13', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/151' },
+    { id: 'compass-city-plan-2040-15', name: "Monument Views and Setting", group: "City Plan 2040", geometry: 'Polygon', features: 6, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/15' },
+    { id: 'compass-city-plan-2040-16', name: "Principal Shopping Centres", group: "City Plan 2040", geometry: 'Polygon', features: 4, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/16' },
+    { id: 'compass-city-plan-2040-17', name: "Riverside Walkway", group: "City Plan 2040", geometry: 'Line', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/17' },
+    { id: 'compass-city-plan-2040-18', name: "Safeguarded Wharf", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/18', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/156' },
+    { id: 'compass-city-plan-2040-19', name: "Site of Metropolitan Importance for Nature Conservation", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/19', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/153' },
+    { id: 'compass-city-plan-2040-20', name: "St Pauls Heights Policy Area", group: "City Plan 2040", geometry: 'Polygon', features: 4, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/20', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/157' },
+    { id: 'compass-city-plan-2040-22', name: "Tall Buildings Policy Area", group: "City Plan 2040", geometry: 'Polygon', features: 3, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/22', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/158' },
+    { id: 'compass-city-plan-2040-23', name: "Broadgate Tall Building Site", group: "City Plan 2040", geometry: 'Line', features: 3, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/23', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/141' },
+    { id: 'compass-city-plan-2040-24', name: "City Cluster - Tall Building Contours", group: "City Plan 2040", geometry: 'Line', features: 22, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/24', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/143' },
+    { id: 'compass-city-plan-2040-25', name: "Fleet Street Valley - Tall Building Contours", group: "City Plan 2040", geometry: 'Line', features: 16, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/25' },
+    { id: 'compass-city-plan-2040-27', name: "The Temples", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/27', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/159' },
+    { id: 'compass-city-plan-2040-28', name: "Tower of London World Heritage Site", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/28', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/160' },
+    { id: 'compass-city-plan-2040-29', name: "Tower of London WHS Local Setting Area", group: "City Plan 2040", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_City_Plan_2040/MapServer/29', dataUrl: COMPASS_SERVICES + '/INSPIRE/MapServer/161' },
+    { id: 'compass-local-plan-supp-guidance-0', name: "Open Space Audit", group: "Local Plan Supplementary Guidance", geometry: 'Polygon', features: 573, url: COMPASS_SERVICES + '/COMPASS_Planning_Local_Plan_Supp_Guidance/MapServer/0' },
     { id: 'compass-local-plan-supp-guidance-1', name: "St Pauls Depth", group: "Local Plan Supplementary Guidance", geometry: 'Polygon', features: 7, url: COMPASS_SERVICES + '/COMPASS_Planning_Local_Plan_Supp_Guidance/MapServer/1' },
     { id: 'compass-local-plan-supp-guidance-2', name: "Protected Squares", group: "Local Plan Supplementary Guidance", geometry: 'Polygon', features: 3, url: COMPASS_SERVICES + '/COMPASS_Planning_Local_Plan_Supp_Guidance/MapServer/2' },
     { id: 'compass-local-plan-supp-guidance-3', name: "Smoke Control Orders", group: "Local Plan Supplementary Guidance", geometry: 'Polygon', features: 14, url: COMPASS_SERVICES + '/COMPASS_Planning_Local_Plan_Supp_Guidance/MapServer/3' },
@@ -68,11 +84,11 @@ const COMPASS_LAYERS = [
     { id: 'compass-boundaryline-3', name: "London Wards", group: "Boundaries", geometry: 'Polygon', features: 657, url: COMPASS_SERVICES + '/COMPASS_Boundaryline/MapServer/3' },
     { id: 'compass-boundaryline-5', name: "Parliament constituencies outside London", group: "Boundaries", geometry: 'Polygon', features: 25, url: COMPASS_SERVICES + '/COMPASS_Boundaryline/MapServer/5' },
     { id: 'compass-boundaryline-6', name: "Parliamentary Constituencies GL", group: "Boundaries", geometry: 'Polygon', features: 73, url: COMPASS_SERVICES + '/COMPASS_Boundaryline/MapServer/6' },
-    { id: 'compass-boundaryline-7', name: "Local Authorities", group: "Boundaries", geometry: 'Polygon', features: 363, url: COMPASS_SERVICES + '/COMPASS_Boundaryline/MapServer/7' },
+    { id: 'compass-boundaryline-7', name: "UK Local Authorities", group: "Boundaries", geometry: 'Polygon', features: 363, url: COMPASS_SERVICES + '/COMPASS_Boundaryline/MapServer/7' },
     { id: 'compass-boundaryline-8', name: "Greater London", group: "Boundaries", geometry: 'Polygon', features: 1, url: COMPASS_SERVICES + '/COMPASS_Boundaryline/MapServer/8' }
 ]
 
-const COMPASS_GROUPS = ['City Plan 2040 - Draft Policies', 'Local Plan Supplementary Guidance', 'Historic Environment', 'Boundaries']
+const COMPASS_GROUPS = ['City Plan 2040', 'Local Plan Supplementary Guidance', 'Historic Environment', 'Boundaries']
 
 // What a connection returns. Ids are unique across catalogues, because a layer is stored once in
 // the shared collection, keyed by its id.
@@ -146,9 +162,9 @@ const SEED_CHAPTERS = {
 // the City Plan 2040's, as in app/data/policies.js.
 const SEED_POLICY_REFS = {
   'compass-historic-environment-2': ['HE1'],
-  'compass-draft-policy-16': ['RE1'],
-  'compass-draft-policy-17': ['S12'],
-  'compass-draft-policy-15': ['S13'],
+  'compass-city-plan-2040-16': ['RE1'],
+  'compass-city-plan-2040-22': ['S12'],
+  'compass-city-plan-2040-13': ['S13'],
   'housing-completions': ['S3'],
   'housing-capacity-sites': ['HS1']
 }
@@ -157,10 +173,10 @@ const SEED_POLICY_REFS = {
 // in, and two from the housing delivery assessment the commissioned evidence prototype opens on.
 const PREFILLED_PLAN_LAYERS = [
   'compass-historic-environment-2',
-  'compass-draft-policy-13',
-  'compass-draft-policy-16',
-  'compass-draft-policy-17',
-  'compass-draft-policy-15'
+  'compass-city-plan-2040-10',
+  'compass-city-plan-2040-16',
+  'compass-city-plan-2040-22',
+  'compass-city-plan-2040-13'
 ]
 
 function startingGisLayers () {
@@ -198,51 +214,52 @@ module.exports = {
 const MAP_LAYERS_BY_AREA = {
   'Health, inclusion and safety': [
     ['compass-boundaryline-1', 'evidence'],
-    ['compass-draft-policy-12', 'plan'],
+    ['compass-city-plan-2040-8', 'plan'],
     ['compass-local-plan-supp-guidance-0', 'evidence'],
     ['compass-local-plan-supp-guidance-3', 'plan']
   ],
   Housing: [
-    ['compass-draft-policy-12', 'plan'],
-    ['compass-draft-policy-13', 'plan'],
+    ['compass-city-plan-2040-8', 'plan'],
+    ['compass-city-plan-2040-10', 'plan'],
     ['compass-local-plan-supp-guidance-5', 'plan'],
     ['compass-boundaryline-1', 'evidence']
   ],
   Infrastructure: [
-    ['compass-draft-policy-4', 'plan'],
-    ['compass-draft-policy-6', 'plan'],
-    ['compass-draft-policy-13', 'plan'],
+    ['compass-city-plan-2040-7', 'plan'],
+    ['compass-city-plan-2040-4', 'plan'],
+    ['compass-city-plan-2040-10', 'plan'],
     ['compass-boundaryline-1', 'evidence']
   ],
   Design: [
     ['compass-local-plan-supp-guidance-4', 'evidence'],
-    ['compass-draft-policy-3', 'plan'],
+    ['compass-city-plan-2040-25', 'plan'],
     ['compass-historic-environment-2', 'plan'],
     ['compass-local-plan-supp-guidance-2', 'plan']
   ],
   Offices: [
-    ['compass-draft-policy-14', 'plan'],
-    ['compass-draft-policy-13', 'plan'],
-    ['compass-draft-policy-17', 'plan']
+    ['compass-city-plan-2040-24', 'plan'],
+    ['compass-city-plan-2040-10', 'plan'],
+    ['compass-city-plan-2040-22', 'plan']
   ],
   Retail: [
-    ['compass-draft-policy-16', 'plan'],
-    ['compass-draft-policy-13', 'plan']
+    ['compass-city-plan-2040-16', 'plan'],
+    ['compass-city-plan-2040-10', 'plan']
   ],
   'Culture and visitors': [
-    ['compass-draft-policy-5', 'plan'],
-    ['compass-draft-policy-8', 'plan'],
-    ['compass-draft-policy-9', 'plan'],
+    ['compass-city-plan-2040-15', 'plan'],
+    ['compass-city-plan-2040-17', 'plan'],
+    ['compass-city-plan-2040-28', 'plan'],
     ['compass-historic-environment-3', 'evidence']
   ],
   'Heritage and Tall Buildings': [
     ['compass-historic-environment-2', 'plan'],
     ['compass-historic-environment-4', 'evidence'],
     ['compass-historic-environment-5', 'evidence'],
-    ['compass-draft-policy-17', 'plan'],
-    ['compass-draft-policy-15', 'plan'],
-    ['compass-draft-policy-9', 'plan'],
-    ['compass-draft-policy-11', 'plan'],
+    ['compass-city-plan-2040-22', 'plan'],
+    ['compass-city-plan-2040-13', 'plan'],
+    ['compass-city-plan-2040-28', 'plan'],
+    ['compass-city-plan-2040-25', 'plan'],
+    ['compass-city-plan-2040-20', 'plan'],
     ['compass-local-plan-supp-guidance-1', 'plan']
   ],
   'Open Spaces and Green Infrastructure': [
@@ -252,16 +269,15 @@ const MAP_LAYERS_BY_AREA = {
     ['compass-historic-environment-0', 'evidence']
   ],
   'Climate Resilience': [
+    ['compass-city-plan-2040-3', 'plan'],
     ['compass-local-plan-supp-guidance-3', 'plan'],
     ['compass-local-plan-supp-guidance-0', 'evidence'],
-    ['compass-draft-policy-8', 'plan']
+    ['compass-city-plan-2040-17', 'plan']
   ],
   Transport: [
-    ['compass-draft-policy-2', 'plan'],
-    ['compass-draft-policy-4', 'plan'],
-    ['compass-draft-policy-6', 'plan'],
-    ['compass-draft-policy-7', 'plan'],
-    ['compass-draft-policy-5', 'plan']
+    ['compass-city-plan-2040-6', 'plan'],
+    ['compass-city-plan-2040-7', 'plan'],
+    ['compass-city-plan-2040-17', 'plan']
   ]
 }
 
@@ -339,36 +355,36 @@ const PUBLISHED_WITH = [
 ]
 
 const LAYER_DETAILS = {
-  'compass-draft-policy-17': {
+  'compass-city-plan-2040-22': {
     description: 'The areas the City Plan 2040 identifies as appropriate for tall buildings, with the contours that limit their height.',
     versions: [
       { version: '1.1.0', created: '2025-02-01', publishedWith: 'Consultation on proposed plan content and evidence' },
       { version: '1.0.0', created: '2024-02-01', publishedWith: 'Scoping consultation' }
     ]
   },
-  'compass-draft-policy-11': {
-    description: 'The proposed tall building area in the Fleet Street Valley.',
+  'compass-city-plan-2040-25': {
+    description: 'The contours that limit the height of tall buildings in the Fleet Street Valley.',
     versions: [
       { version: '1.1.0', created: '2025-02-01', publishedWith: 'Consultation on proposed plan content and evidence' },
       { version: '1.0.0', created: '2024-02-01', publishedWith: 'Scoping consultation' }
     ]
   },
-  'compass-draft-policy-15': {
+  'compass-city-plan-2040-13': {
     description: 'The protected silhouettes of St Paul\'s Cathedral and the Tower of London from the London View Management Framework viewpoints.',
     versions: [{ version: '1.0.0', created: '2024-02-01', publishedWith: 'Scoping consultation' }]
   },
-  'compass-draft-policy-16': {
+  'compass-city-plan-2040-16': {
     description: 'The boundaries of the City\'s Principal Shopping Centres, where retail and active frontages are protected.',
     versions: [
       { version: '2.0.0', created: '2025-03-14', publishedWith: 'Consultation on proposed plan content and evidence' },
       { version: '1.0.0', created: '2024-01-22', publishedWith: 'Scoping consultation' }
     ]
   },
-  'compass-draft-policy-13': {
+  'compass-city-plan-2040-10': {
     description: 'The Key Areas of Change, where the plan expects the most significant development over its period.',
     versions: [{ version: '1.0.0', created: '2025-03-14', publishedWith: 'Consultation on proposed plan content and evidence' }]
   },
-  'compass-draft-policy-12': {
+  'compass-city-plan-2040-8': {
     description: 'The City\'s identified residential areas, where new housing is focused and residential amenity protected.',
     versions: [{ version: '1.0.0', created: '2024-02-01', publishedWith: 'Scoping consultation' }]
   },
