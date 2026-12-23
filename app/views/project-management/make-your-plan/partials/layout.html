@@ -2,9 +2,12 @@
   Every page in Make your plan: the sidebar layout, with the task list the route builds
   (buildPmSidebar in app/routes.js), the readiness checker and the guidance links under it. Pages
   extend this and fill in `content` as usual.
+
+  Pages rendered with `pmNoSidebar` (Create timetable, set in renderPmTimetable) use the plain
+  layout instead: no sidebar, and their guidance in a guidance panel on the right.
 #}
 
-{% extends "layouts/main-with-sidebar.html" %}
+{% extends "layouts/main.html" if pmNoSidebar else "layouts/main-with-sidebar.html" %}
 
 {% from "partials/side-navigation/macro.njk" import appSideNavigation %}
 {% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}

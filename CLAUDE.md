@@ -1299,6 +1299,17 @@ area's hub, listing it under Current prototypes.
     a name and a date. They live in `timetableTool.extras`, slot into the table by date, and are
     kept out of the service's validators, the status and the export (the data standard has no
     plan-event for them).
+  - **No sidebar, guidance on the right.** Every Create timetable page is rendered with
+    `pmNoSidebar` (`renderPmTimetable`), which makes `make-your-plan/partials/layout.html`
+    extend `layouts/main.html` in place of the sidebar layout. Steps with GOV.UK guidance show it
+    in a **guidance panel** (`partials/guidance-panel/macro.njk`, `_guidance-panel.scss`) in a
+    `govuk-grid-column-one-third` beside the form: not a GOV.UK Design System component, it
+    follows GOV.UK's "Related content" sidebar (blue top rule, no fill) so it doesn't read as a
+    notification. Links come from `PMD.TIMETABLE_GUIDANCE`, keyed by view (`details`: the plan
+    dataset in "Publish your plan data"; `milestone`: its plan timetable dataset and "Creating a
+    plan timetable"); link text is the GOV.UK page's own title, and links open in a new tab so
+    the form isn't lost. To add guidance to another step, add its view to `TIMETABLE_GUIDANCE`
+    and a one-third column with `appGuidancePanel({ links: stepGuidance })` to its template.
   - The earlier, Figma-based flow under `/timetable` is still there, reachable by URL only.
 - **Scoping activities is the policy starting points wizard** (`/scoping-activities/:step`),
   the same `STARTING_POINT_STEPS`, handlers and step body as `/plan/make/policy-writing/:variant/starting-points`.
