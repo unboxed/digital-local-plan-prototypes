@@ -1,0 +1,31 @@
+// Guidance panel (partials/guidance-panel/macro.njk): the GOV.UK guidance for a step, beside its
+// form. After GOV.UK's "Related content" sidebar: a blue rule along the top, no fill.
+
+.app-guidance-panel {
+  border-top: 5px solid govuk-colour("blue");
+  margin-bottom: govuk-spacing(6);
+  padding-top: govuk-spacing(2);
+}
+
+.app-guidance-panel__heading {
+  margin-bottom: govuk-spacing(3);
+}
+
+.app-guidance-panel__list {
+  margin-bottom: govuk-spacing(3);
+}
+
+.app-guidance-panel__item {
+  margin-bottom: govuk-spacing(4);
+}
+
+.app-guidance-panel__description {
+  color: $govuk-secondary-text-colour;
+  margin-bottom: 0;
+  margin-top: govuk-spacing(1);
+}
+
+.app-guidance-panel__source {
+  color: $govuk-secondary-text-colour;
+  margin-bottom: 0;
+}

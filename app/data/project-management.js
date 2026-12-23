@@ -88,6 +88,37 @@ const TIMETABLE_GAPS = [
 
 const TIMETABLE_CHECK_AND_PROVIDE_URL = 'https://provide.planning.data.gov.uk/'
 
+// The GOV.UK guidance for each Create timetable step, shown in the guidance panel beside it
+// (partials/guidance-panel). Keyed by the step's view. Link text is the GOV.UK page's own title,
+// or "page title: section heading" for a link to one section of it.
+const PLAN_DATA_GUIDANCE_URL = 'https://www.gov.uk/government/publications/publish-your-plan-data/publish-your-plan-data'
+const TIMETABLE_GUIDANCE = {
+  details: [
+    {
+      text: 'Publish your plan data: plan dataset',
+      href: PLAN_DATA_GUIDANCE_URL + '#plan-dataset',
+      description: 'What to enter in each field, and which fields you must fill in.'
+    },
+    {
+      text: 'Publish your plan data',
+      href: PLAN_DATA_GUIDANCE_URL,
+      description: 'What you need to publish, when, and how to check it meets the standard.'
+    }
+  ],
+  milestone: [
+    {
+      text: 'Publish your plan data: plan timetable dataset',
+      href: PLAN_DATA_GUIDANCE_URL + '#plan-timetable-dataset',
+      description: 'What to enter for each milestone, including planned and actual dates.'
+    },
+    {
+      text: 'Creating a plan timetable',
+      href: 'https://www.gov.uk/guidance/creating-a-plan-timetable',
+      description: 'The milestones your timetable must include, and when to update it.'
+    }
+  ]
+}
+
 // The committee calendar Create timetable offers as milestones (not part of the service; added in
 // the prototype). Invented dates on the City's real committee names, from December 2026 to the end
 // of 2029, so they cover the whole timetable. Each committee meets on a fixed weekday of the month
@@ -535,6 +566,7 @@ module.exports = {
   TIMETABLE_EVENTS,
   TIMETABLE_GAPS,
   TIMETABLE_CHECK_AND_PROVIDE_URL,
+  TIMETABLE_GUIDANCE,
   getTimetableEvent,
   timetableToolEvents,
   TIMETABLE_COMMITTEES,

@@ -1,0 +1,41 @@
+{#
+  Guidance panel: links to the GOV.UK guidance for the step the user is on, in the right-hand
+  third of the page beside a form. There is no GOV.UK Design System component for this; it
+  follows the "Related content" sidebar on GOV.UK guidance pages (a blue rule along the top, a
+  small heading, a list of links), so it reads as help, not as a notification.
+
+  Links open in a new tab, so the user doesn't lose what they've typed in the form beside it.
+
+  Usage:
+    {% from "partials/guidance-panel/macro.njk" import appGuidancePanel %}
+    <div class="govuk-grid-column-one-third">
+      {{ appGuidancePanel({ links: stepGuidance }) }}
+    </div>
+
+  params.links: array (required; renders nothing if empty)
+  params.links[].text: string (required) — the GOV.UK page's own title, so users recognise it
+  params.links[].href: string (required)
+  params.links[].description: string (optional) — one line on what the page covers
+  params.heading: string (optional) — defaults to "Guidance for this step"
+  params.id: string (optional) — id for the heading, defaults to "guidance-panel-heading"
+#}
+
+{% macro appGuidancePanel(params) %}
+  {% if params.links and params.links.length %}
+    {% set headingId = params.id or "guidance-panel-heading" %}
+    <aside class="app-guidance-panel" aria-labelledby="{{ headingId }}">
+      <h2 class="govuk-heading-s app-guidance-panel__heading" id="{{ headingId }}">{{ params.heading or "Guidance for this step" }}</h2>
+      <ul class="govuk-list app-guidance-panel__list">
+        {% for link in params.links %}
+          <li class="app-guidance-panel__item">
+            <a class="govuk-link" href="{{ link.href }}" target="_blank" rel="noopener noreferrer">{{ link.text }} (opens in new tab)</a>
+            {% if link.description %}
+              <p class="govuk-body-s app-guidance-panel__description">{{ link.description }}</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="govuk-body-s app-guidance-panel__source">From GOV.UK</p>
+    </aside>
+  {% endif %}
+{% endmacro %}

@@ -6646,7 +6646,10 @@ function renderPmTimetable (req, res, view, locals) {
   renderPm(req, res, 'create-timetable/' + view, 'timetable', Object.assign({
     ttBase: PM_TT,
     tool: pmTimetableTool(getProjectManagement(req)),
-    checkAndProvideUrl: PMD.TIMETABLE_CHECK_AND_PROVIDE_URL
+    checkAndProvideUrl: PMD.TIMETABLE_CHECK_AND_PROVIDE_URL,
+    // This design has no sidebar: each step links to its GOV.UK guidance in the right-hand column.
+    pmNoSidebar: true,
+    stepGuidance: PMD.TIMETABLE_GUIDANCE[view]
   }, locals))
 }
 
